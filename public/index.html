@@ -1,447 +1,349 @@
-/* GramSutra feature pack: live-data adapters, photo crop review, satellite NDVI,
-   irrigation guidance, marketplace, government services, voice, and offline calendar. */
-(() => {
-  'use strict';
-  const $f = id => document.getElementById(id);
-  const api = (window.GRAMSUTRA_API || '').replace(/\/$/, '');
-  const escF = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const langCode = {English:'en-IN',Hindi:'hi-IN',Bengali:'bn-IN',Telugu:'te-IN',Marathi:'mr-IN',Tamil:'ta-IN',Gujarati:'gu-IN',Kannada:'kn-IN',Malayalam:'ml-IN',Punjabi:'pa-IN',Odia:'or-IN',Assamese:'as-IN',Urdu:'ur-IN',Nepali:'ne-NP',Sanskrit:'hi-IN',Sindhi:'sd-IN',Kashmiri:'ks-IN'};
-  const getLang = () => {
-    const lang = (typeof PROF !== 'undefined' && PROF.lang) || localStorage.getItem('gs_language') || 'Hindi';
-    return lang in langCode ? lang : 'English';
-  };
-  const requestGeo = () => new Promise((resolve,reject) => {
-    if (!navigator.geolocation) return reject(new Error('Location is not supported in this browser.'));
-    navigator.geolocation.getCurrentPosition(p => resolve({lat:p.coords.latitude,lon:p.coords.longitude}), e => reject(new Error(e.code===1?'Location permission was denied.':'Could not read your location.')));
-  });
-  const readGeo = () => { try { return JSON.parse(localStorage.getItem('gs_geo') || 'null'); } catch (_) { return null; } };
-  const saveGeo = g => { localStorage.setItem('gs_geo', JSON.stringify({...g,savedAt:new Date().toISOString()})); };
+// GramSutra AI server: serves the app and forwards Pragati AI requests to Groq (or Gemini fallback).
+// Your API key stays on this server and is never sent to the browser.
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
-  function speakText(text, languageName = getLang()) {
-    if (!('speechSynthesis' in window) || !text || !String(text).trim()) return false;
-    const utterance = new SpeechSynthesisUtterance(String(text).trim());
-    const locale = langCode[languageName] || langCode.English || 'en-IN';
-    utterance.lang = locale;
-    utterance.rate = 1.0;
-    utterance.pitch = 1.0;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find(v => (v.lang || '').toLowerCase().startsWith(locale.toLowerCase().slice(0,2))) || voices.find(v => (v.lang || '').toLowerCase().startsWith((locale.split('-')[0] || 'en').toLowerCase())) || voices[0];
-    if (preferred) utterance.voice = preferred;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-    return true;
+// Lightweight .env reader so local Node deployments need no extra dependency.
+// Existing environment variables always take precedence over values in .env.
+(function loadLocalEnv() {
+  const file = path.join(__dirname, '.env');
+  if (!fs.existsSync(file)) return;
+  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match || process.env[match[1]] !== undefined) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    else value = value.replace(/\s+#.*$/, '').trim();
+    process.env[match[1]] = value;
   }
-
-  function speakLastReply() {
-    const msgs = $f('msgs');
-    if (!msgs || !('speechSynthesis' in window)) return false;
-    const last = [...msgs.querySelectorAll('.msg.bot')].filter(x => x.textContent.trim() && x.textContent.trim() !== 'Thinking…').pop();
-    if (!last) return false;
-    return speakText(last.textContent.trim(), getLang());
-  }
-
-  const voiceRoutes = [
-    {id:'home', names:['home','dashboard','होम','मुख्य पृष्ठ','হোম','హోమ్','முகப்பு','मुख्य பக்கம்','મુખ્ય પૃષ્ઠ','मुख्यपृष्ठ','घर','मुख्य पन्ना']},
-    {id:'weather', names:['weather','forecast','मौसम','আবহাওয়া','వాతావరణం','வானிலை','હવામાન','ಹವಾಮಾನ','മഴ','ਮੌਸਮ','আবহাওয়া']},
-    {id:'crop', names:['crop doctor','crop diagnosis','diagnose crop','फसल डॉक्टर','फसल की बीमारी','শস্য রোগ','పంట వైద్యుడు','விவசாய மருத்துவர்','પાક डॉक्टर','ಕೃಷಿ ವೈದ್ಯ']},
-    {id:'market', names:['market','market rates','mandi rates','मंडी भाव','বাজার দর','మార్కెట్ ధరలు','சந்தை விலை','માર્કેટ ભાવ','ಮಾರುಕಟ್ಟೆ ಬೆಲೆ']},
-    {id:'biz', names:['business','farm business','calculator','व्यवसाय','खेती का हिसाब','ব্যবসা','వ్యాపారం','வணிகம்','વ્યાવસાય','કૃષિ વ્યવસાય']},
-    {id:'hub', names:['explore','features','all features','एक्सप्लोर','सभी फीचर','অন্বেষণ','అన్వేషించండి','ಆರಾಯಿಸುವುದು','સभी ફીચર્સ']},
-    {id:'sat', names:['satellite','satellite map','उपग्रह नक्शा','স্যাটেলাইট মানচিত্র','ఉపగ్రహ మ్యాప్','செயற்கைக்கோள்','સેટેલાઇટ']},
-    {id:'gis', names:['my fields','field map','खेत का नक्शा','আমার জমি','నా పొలాలు','என் வயல்கள்','મારા ખેતરો','ನಮ್ಮ ಕ್ಷೇತ್ರ']},
-    {id:'coop', names:['cooperative','co-op','सहकारी','সমবায়','సహకార','கூட்டுறவு','સહકારી','ಸಹಕಾರಿ']},
-    {id:'robot', names:['robot','tractor robot','रोबोट','রোবট','రోబోట్','రాబోట్','റോബോട്ട്','ट्रैक्टर रोबोट']},
-    {id:'ask', names:['pragati ai','ask ai','assistant','chatbot','प्रगति एआई','प्रगति','ప్రగతి ఏఐ','பிரகதி ஏஐ','પ્રગતિ એઆઈ','ಪ್ರಗತಿ ಎಐ']},
-    {id:'community', names:['community','chat','connections','समुदाय','সম্প্রদায়','కమ్యూనిటీ','சமூகம்','સામુદાયિક','ಸಮುದಾಯ']},
-    {id:'cropai', names:['crop photo','ai crop photo check','photo diagnosis','फसल की फोटो','শস্যের ছবি','పంట ఫోటో','பயிர் புகைப்படம்','ફসল ફોટો']},
-    {id:'fieldhealth', names:['field health','live satellite health','ndvi','खेत की सेहत','জমির স্বাস্থ্য','పొలపు ఆరోగ్యం','வயல் ஆரோக்கியம்','ખેતરની પ્રગતિ']},
-    {id:'irrigation', names:['irrigation','water advice','सिंचाई','পानी की सलाह','సించाई','நீர்ப்பாசனம்','સિંચાઈ','ಸಿಂಚನೆ']},
-    {id:'farmcalendar', names:['farm calendar','calendar','reminders','खेती कैलेंडर','कृषि कैलेंडर','కృషి క్యాలెండర్','விவசாய காலெண்டர்','ખેતરનો કાલેન્ડર']},
-    {id:'marketplace', names:['marketplace','sell produce','rent equipment','किसान बाजार','किसान मार्केटप्लेस','ವிவசாய ಮಾರುಕಟ್ಟೆ','ફાર્મ માર્કેટપ્લેસ']},
-    {id:'schemes', names:['government schemes','schemes','सरकारी योजना','सरकारी परियोजना','ప్రభుత్వ పథకాలు','સરકારી યોજનાઓ','સરકારી યોજનાઅ']}
-  ];
-
-  function normalizeSpeech(value) {
-    return String(value || '').toLocaleLowerCase().normalize('NFKC').replace(/[.,!?।؛:]/g, ' ').replace(/\s+/g, ' ').trim();
-  }
-
-  function routeFromSpeech(transcript) {
-    const text = normalizeSpeech(transcript);
-    if (!text) return null;
-    const matches = [];
-    for (const route of voiceRoutes) {
-      for (const name of route.names) {
-        const key = normalizeSpeech(name);
-        if (key && text.includes(key)) matches.push({id: route.id, length: key.length});
-      }
-    }
-    matches.sort((a, b) => b.length - a.length);
-    return matches[0]?.id || null;
-  }
-
-  function openVoiceRoute(id) {
-    if (typeof show !== 'function') return false;
-    show(id);
-    if (typeof render === 'function') render();
-    window.scrollTo({top: 0, behavior: 'smooth'});
-    return true;
-  }
-
-  function handleVoiceTranscript(transcript) {
-    const spoken = normalizeSpeech(transcript);
-    if (!spoken) return;
-    const routeId = routeFromSpeech(spoken);
-    if (routeId) {
-      openVoiceRoute(routeId);
-      return;
-    }
-    if ($f('modal') && !$f('modal').hidden) {
-      if ($f('gsVoiceStatus')) $f('gsVoiceStatus').textContent = 'Please finish login first, then use voice commands across GramSutra.';
-      return;
-    }
-    if ($f('q') && typeof send === 'function') {
-      show('ask');
-      if (typeof render === 'function') render();
-      $f('q').value = transcript;
-      send(transcript).catch(() => {});
-      return;
-    }
-    if ($f('gsVoiceStatus')) $f('gsVoiceStatus').textContent = 'I heard you, but could not match that command. Try “open Crop Doctor” or ask Pragati AI.';
-  }
-
-  const liveStatus = $f('gsVoiceStatus');
-  const voiceButton = $f('gsVoiceButton');
-  const micButton = $f('mic');
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  function startListeningFor(langName = getLang()) {
-    if (!Recognition) {
-      if (liveStatus) liveStatus.textContent = 'Voice recognition is not supported in this browser. Try a current Chrome browser, or use typing.';
-      return;
-    }
-    const chosen = langCode[langName] || langCode.English || 'en-IN';
-    const rec = new Recognition();
-    rec.lang = chosen;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onstart = () => {
-      if (voiceButton) {
-        voiceButton.setAttribute('aria-pressed', 'true');
-        voiceButton.textContent = '⏹';
-      }
-      if (liveStatus) liveStatus.textContent = 'Listening in ' + (langName || 'English') + '. Say a feature name or ask Pragati AI.';
-    };
-    rec.onresult = e => {
-      const text = e.results?.[0]?.[0]?.transcript || '';
-      if (text) handleVoiceTranscript(text);
-    };
-    rec.onerror = e => {
-      if (liveStatus) liveStatus.textContent = e.error === 'not-allowed' ? 'Microphone permission is blocked. Allow microphone access in your browser settings.' : 'Could not recognise speech. Check your microphone and try again.';
-    };
-    rec.onend = () => {
-      if (voiceButton) {
-        voiceButton.setAttribute('aria-pressed', 'false');
-        voiceButton.textContent = '🎤';
-      }
-    };
-    try { rec.start(); } catch (e) { if (liveStatus) liveStatus.textContent = 'Could not start microphone: ' + e.message; }
-  }
-
-  if (voiceButton) {
-    voiceButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));
-  }
-
-  if (micButton) {micButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));}
-  const voiceLangSel=$f('gsVoiceLang'),voiceSel=$f('gsVoiceChoice'),voicePreview=$f('gsVoicePreview');
-  if(voiceLangSel){voiceLangSel.innerHTML=Object.keys(langCode).map(n=>`<option value="${escF(n)}">${escF(n)}</option>`).join('');voiceLangSel.value=getLang();voiceLangSel.addEventListener('change',()=>{try{localStorage.setItem('gs_voice_language',voiceLangSel.value)}catch(_){}})}
-  function fillVoices(){if(!voiceSel||!window.speechSynthesis)return;const vs=window.speechSynthesis.getVoices();const locale=langCode[voiceLangSel?.value||getLang()]||'en-IN';const matches=vs.filter(v=>v.lang.toLowerCase().startsWith(locale.slice(0,2).toLowerCase()));voiceSel.innerHTML=(matches.length?matches:vs).map((v,i)=>`<option value="${i}">${escF(v.name)} · ${escF(v.lang)}</option>`).join('');}
-  if(voiceSel){fillVoices();window.speechSynthesis?.addEventListener?.('voiceschanged',fillVoices);voiceLangSel?.addEventListener('change',fillVoices);voiceSel.addEventListener('change',()=>localStorage.setItem('gs_voice_choice',voiceSel.value));}
-  if(voicePreview)voicePreview.addEventListener('click',()=>{const v=window.speechSynthesis?.getVoices()?.[Number(voiceSel?.value)];const u=new SpeechSynthesisUtterance('Namaste. I am Pragati AI.');u.lang=langCode[voiceLangSel?.value||getLang()]||'en-IN';if(v)u.voice=v;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)});
-
-  // Keep auto-speak for AI replies when enabled.
-  const originalSend = typeof send === 'function' ? send : null;
-  const autoSpeakKey = 'gs_pragati_auto_speak';
-  const shouldAutoSpeak = () => localStorage.getItem(autoSpeakKey) === '1';
-  if (originalSend) {
-    send = async function (text) {
-      const result = await originalSend(text);
-      if (shouldAutoSpeak()) speakLastReply();
-      return result;
-    };
-  }
-
-  // Add the new tools to Explore without changing the primary navigation.
-  const extraModules = [
-    ['cropai','📷','AI crop photo check','Upload a leaf or crop photo'],
-    ['fieldhealth','🛰️','Live satellite health','Draw your field and check NDVI'],
-    ['irrigation','💧','Smart irrigation','Soil moisture + rain guidance'],
-    ['farmcalendar','🗓️','Farm calendar','Offline task reminders'],
-    ['marketplace','🛒','Farmer marketplace','Sell produce, rent equipment'],
-    ['schemes','🏛️','Schemes & services','Official farmer portals']
-  ];
-  if (typeof tabs !== 'undefined') extraModules.forEach(m => { if (!tabs.some(t => t[0] === m[0])) tabs.push([m[0], '']); });
-  const hub = $f('modgrid');
-  if (hub) extraModules.forEach(m => {
-    if (hub.querySelector(`[data-go="${m[0]}"]`)) return;
-    const b = document.createElement('button'); b.className='mod'; b.dataset.go=m[0];
-    b.innerHTML=`<span>${m[1]}</span><b>${m[2]}</b><small>${m[3]}</small>`; hub.appendChild(b);
-  });
-  ['cropai','fieldhealth','irrigation','farmcalendar','marketplace','schemes'].forEach(id => {
-    const s=$f(id); if(s && !s.querySelector('.back')) { const b=document.createElement('button');b.className='back';b.textContent='← All features';b.dataset.go='hub';s.prepend(b); }
-  });
-
-  // Crop Doctor: camera/gallery preview, client-side resizing, and server-side vision analysis.
-  const diagnosisInput=$f('diagnoseImage'), diagnosisPreview=$f('diagnosePreview');
-  diagnosisInput?.addEventListener('change',()=>{
-    const file=diagnosisInput.files?.[0];
-    if(!file){diagnosisPreview.hidden=true;diagnosisPreview.style.display='none';return;}
-    if(diagnosisPreview.dataset.objectUrl) URL.revokeObjectURL(diagnosisPreview.dataset.objectUrl);
-    const url=URL.createObjectURL(file);diagnosisPreview.src=url;diagnosisPreview.dataset.objectUrl=url;
-    diagnosisPreview.hidden=false;diagnosisPreview.style.display='block';
-    $f('diagnoseStatus').textContent='Photo selected. Check that the affected part is clear, then analyse.';
-    $f('diagnoseResult').hidden=true;
-  });
-  async function prepareDiagnosisImage(file){
-    const url=URL.createObjectURL(file);
-    try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,1400/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>blob?resolve({mimeType:blob.type||'image/jpeg',imageBase64:blobToBase64(blob)}):reject(new Error('Could not prepare the photo.')), 'image/jpeg', 0.82);};img.onerror=()=>reject(new Error('The selected photo could not be loaded.'));img.src=url;});} finally { URL.revokeObjectURL(url); }
-  }
-  function blobToBase64(blob){ const reader = new FileReader(); return new Promise((resolve, reject)=>{ reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || ''); reader.onerror = reject; reader.readAsDataURL(blob); }); }
-  $f('diagnoseBtn')?.addEventListener('click', async () => {
-    const file=diagnosisInput?.files?.[0], status=$f('diagnoseStatus'), out=$f('diagnoseResult'), button=$f('diagnoseBtn');
-    out.hidden=true;
-    if (!file) { status.textContent='Take a photo or choose a crop photo first.'; return; }
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size>7*1024*1024) { status.textContent='Use a JPEG, PNG or WEBP photo under 7 MB.'; return; }
-    button.disabled=true;status.textContent='Preparing your photo…';
-    try {
-      const prepared=await prepareDiagnosisImage(file);status.textContent='Pragati AI is checking the crop for visible symptoms…';
-      const response=await fetch(api+'/api/crop-diagnose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...prepared,crop:$f('diagnoseCrop').value,notes:$f('diagnoseNotes').value,language:getLang()})});
-      const result=await response.json().catch(()=>({}));if(!response.ok) throw new Error(result.error||'Photo analysis failed.');
-      out.textContent=result.text+'\n\n'+result.advisory;out.hidden=false;status.textContent='Analysis complete · '+(result.provider||'AI')+' · '+(result.model||'')+' · '+new Date().toLocaleString();
-    } catch(e) { status.textContent=e.message; }
-    finally {button.disabled=false;}
-  });
-
-  // Leaflet satellite imagery with a farmer-drawn polygon and real Sentinel-2 NDVI when enabled.
-  let fmap=null, fpolygon=null, fieldPoints=[], fieldMarkers=[], ndviOverlay=null;
-  const FIELD_KEY='gs_field_boundary_v1';
-  function fieldRenderPoints(){
-    if (!fmap) return;
-    if(fpolygon){fmap.removeLayer(fpolygon);fpolygon=null;}
-    fieldMarkers.forEach(m=>fmap.removeLayer(m));fieldMarkers=[];
-    if(fieldPoints.length>=3){fpolygon=L.polygon(fieldPoints,{color:'#fff',weight:3,fillColor:'#18a34a',fillOpacity:.18}).addTo(fmap);}
-    else fieldPoints.forEach(p=>fieldMarkers.push(L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:'#178e3b',fillOpacity:1}).addTo(fmap)));
-    $f('fieldCount').textContent=fieldPoints.length?`${fieldPoints.length} boundary points · ${fieldPoints.length>=3?'Field polygon ready':'Add '+(3-fieldPoints.length)+' more point(s)'}`:'No boundary drawn yet.';
-    try{localStorage.setItem(FIELD_KEY,JSON.stringify(fieldPoints));}catch(_){ }
-  }
-  function initMap(){
-    if(!window.L || fmap) return;
-    const g=readGeo(); fmap=L.map('fieldMap',{zoomControl:true}).setView(g?[g.lat,g.lon]:[22.9,78.5],g?14:5);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri and contributors'}).addTo(fmap);
-    try { fieldPoints=JSON.parse(localStorage.getItem(FIELD_KEY)||'[]'); } catch(_){fieldPoints=[];}
-    fieldRenderPoints();
-    fmap.on('click', e=>{fieldPoints.push([e.latlng.lat,e.latlng.lng]);fieldRenderPoints();});
-    setTimeout(()=>fmap.invalidateSize(),150);
-  }
-  function loadLeaflet(){
-    if(window.L){initMap();return;}
-    if(document.getElementById('leaflet-css')) return;
-    const css=document.createElement('link');css.id='leaflet-css';css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(css);
-    const js=document.createElement('script');js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';js.onload=initMap;js.onerror=()=>$f('fieldHealthStatus').textContent='Map library could not load.';
-    document.head.appendChild(js);
-  }
-  document.body.addEventListener('click', e=>{const target=e.target.closest('[data-go="fieldhealth"]');if(target)setTimeout(loadLeaflet,120);});
-  $f('fieldLocate')?.addEventListener('click',async()=>{try{const g=await requestGeo();saveGeo(g);loadLeaflet();if(fmap)fmap.setView([g.lat,g.lon],15);$f('fieldHealthStatus').textContent='Map centred on your location. Draw the field outline to analyse crop health.';}catch(e){$f('fieldHealthStatus').textContent=e.message;}});
-  $f('fieldUndo')?.addEventListener('click',()=>{fieldPoints.pop();fieldRenderPoints();});
-  $f('fieldClear')?.addEventListener('click',()=>{fieldPoints=[];if(ndviOverlay&&fmap){fmap.removeLayer(ndviOverlay);ndviOverlay=null;}fieldRenderPoints();$f('fieldHealthStatus').textContent='Boundary cleared. Add at least 3 points again.';});
-  $f('fieldAnalyse')?.addEventListener('click',async()=>{
-    if(!fmap)loadLeaflet();
-    if(fieldPoints.length<3){$f('fieldHealthStatus').textContent='Add at least three boundary points on the map.';return;}
-    const ring=fieldPoints.map(([lat,lon])=>[lon,lat]);ring.push(ring[0]);
-    $f('fieldHealthStatus').textContent='Requesting the latest low-cloud Sentinel-2 imagery…';
-    try{
-      const r=await fetch(api+'/api/satellite/ndvi',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({geometry:{type:'Polygon',coordinates:[ring]}})});
-      if(!r.ok){const e=await r.json();throw new Error(e.error||'Satellite analysis unavailable.');}
-      const blob=await r.blob(), url=URL.createObjectURL(blob), bounds=L.latLngBounds(fieldPoints);
-      if(ndviOverlay)fmap.removeLayer(ndviOverlay);ndviOverlay=L.imageOverlay(url,bounds,{opacity:.72,interactive:false}).addTo(fmap);fmap.fitBounds(bounds);
-      $f('fieldHealthStatus').textContent='Sentinel-2 NDVI overlay loaded (latest available low-cloud scene from the last 45 days). Red/orange indicate lower vegetation greenness; green indicates higher crop vigour.';
-    }catch(e){$f('fieldHealthStatus').textContent=e.message;}
-  });
-
-  // Live weather via Open-Meteo, with geolocation requested only after an explicit tap.
-  async function loadWeatherAt(g){
-    const wx=$f('liveWeatherStatus'); if(wx)wx.textContent='Loading live forecast…';
-    try{
-      const r=await fetch(`${api}/api/weather?lat=${encodeURIComponent(g.lat)}&lon=${encodeURIComponent(g.lon)}`);const j=await r.json();if(!r.ok)throw new Error(j.error||'Weather not available');
-      localStorage.setItem('gs_weather_cache',JSON.stringify({at:j.fetchedAt,source:j.source,data:j.data}));
-      const d=j.data,c=d.current||{},day=d.daily||{},hourly=d.hourly||{};const hourStart=Math.max(0,hourly.time?.indexOf(c.time) ?? 0);const next24=hourly.precipitation_probability?.slice(hourStart,hourStart+24) || [];
-      const rain24=next24.length?Math.round(next24.reduce((a,b)=>a+(Number(b)||0),0)/next24.length):null; const precip=Number(c.precipitation ?? day.precipitation_probability_max?.[0] ?? 0);
-      $f('liveWeatherStatus').innerHTML=`<div class="tiles"><div class="tile">🌡️ Current temperature<b>${Math.round(c.temperature_2m)}°C</b></div><div class="tile">💧 Humidity<b>${c.relative_humidity_2m ?? 0}%</b></div><div class="tile">🌧️ Rain chance<b>${rain24 ?? precip ?? 0}%</b></div></div>`;
-      $f('irRain').value=rain24??precip??0;$f('rain').value=precip??0;$f('feed').value='1';const demoOption=$f('feed').querySelector('option[value="1"]');if(demoOption)demoOption.textContent='Live forecast from Open-Meteo';
-      const top=document.querySelector('.top-weather');if(top)top.innerHTML=`🌤️ <b>${Math.round(c.temperature_2m)}°C</b><small>Live · Open-Meteo</small>`;
-    }catch(e){if(wx){try{const cached=JSON.parse(localStorage.getItem('gs_weather_cache')||'null');if(cached?.data){const c=cached.data.current||{},age=cached.fetchedAt||cached.at;wx.innerHTML=`<p><b>Using last saved forecast.</b> (updated ${new Date(age).toLocaleString()})</p>`;}else wx.textContent='Weather is currently unavailable. Try again later.';}catch(_){wx.textContent='Weather is currently unavailable. Try again later.';}}}
-  }
-  const weatherCard=document.querySelector('#weather .card');
-  if(weatherCard && !$f('liveWeatherCard')){
-    const card=document.createElement('div');card.id='liveWeatherCard';card.className='task';card.innerHTML='<h3>🌍 Live local forecast</h3><p class="note">Uses your location only when you request it. No location is sent automatically.</p>';
-    weatherCard.appendChild(card);
-  }
-  $f('wxLocate')?.addEventListener('click',async()=>{try{const g=await requestGeo();saveGeo(g);await loadWeatherAt(g);}catch(e){$f('liveWeatherStatus').textContent=e.message;}});
-  const oldGeo=readGeo(); if(oldGeo) { /* do not automatically re-request or transmit a saved location */ }
-
-  // Real Agmarknet mandi records through data.gov.in (key remains on server).
-  const marketSection=$f('market');
-  if(marketSection && !$f('liveMandiCard')){
-    const card=document.createElement('div');card.id='liveMandiCard';card.className='card';card.innerHTML=`<h2>📈 Live mandi prices</h2><p class="note">Agmarknet records from data.gov.in. The server keeps the API key private.</p>`;
-    marketSection.appendChild(card);
-  }
-  $f('mandiLoad')?.addEventListener('click',async()=>{
-    const status=$f('mandiStatus'), rows=$f('mandiRows');status.textContent='Loading official mandi records…';rows.innerHTML='';
-    try{const q=new URLSearchParams({commodity:$f('mandiCommodity').value,state:$f('mandiState').value,district:$f('mandiDistrict').value});const r=await fetch(api+'/api/market?'+q.toString());const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not load mandi data.');
-      if(!j.records.length){status.textContent='No matching arrivals were returned. Try a broader commodity or state name.';return;}
-      rows.innerHTML='<table><thead><tr><th>Commodity</th><th>Market</th><th>Arrival date</th><th>Min ₹/qtl</th><th>Max ₹/qtl</th><th>Modal ₹/qtl</th></tr></thead><tbody>'+j.records.map(x=>`<tr><td>${escF(x.commodity||'')}</td><td>${escF(x.market||'')}</td><td>${escF(x.arrival_date||'')}</td><td>${escF(x.min_price||'')}</td><td>${escF(x.max_price||'')}</td><td>${escF(x.modal_price||'')}</td></tr>`).join('')+'</tbody></table>';
-      const byDate=new Map();j.records.forEach(x=>{const v=Number(String(x.modal_price||'').replace(/,/g,''));if(Number.isFinite(v)&&v>0){const k=String(x.arrival_date||'Unknown');const a=byDate.get(k)||[];a.push(v);byDate.set(k,a);}});
-      const points=[...byDate].map(([date,vs])=>({date,value:vs.reduce((a,b)=>a+b,0)/vs.length})).reverse().slice(-14);
-      const trend=$f('mandiTrendPanel');
-      if(points.length>=2){const vals=points.map(x=>x.value),min=Math.min(...vals),max=Math.max(...vals),range=Math.max(1,max-min),xy=points.map((x,i)=>[40+i*(520/(points.length-1)),140-((x.value-min)/range)*100]);
-        trend.hidden=false;trend.innerHTML=`<b>Recent modal-price trend · ${escF($f('mandiCommodity').value)}</b><svg viewBox="0 0 600 180" role="img" aria-label="Recent mandi modal price trend" style="width:100%;height:180px;border:1px solid var(--line);border-radius:12px;background:#f7fff9;margin-top:8px"><polyline points="${xy.map(([x,y])=>`${x},${y}`).join(' ')}" fill="none" stroke="#15803d" stroke-width="3"/></svg>`;}
-      else{trend.hidden=false;trend.textContent='Not enough distinct arrival dates for a trend yet. Try a broader state/district filter.';}
-      status.textContent=`${j.records.length} records · ${j.source} · Retrieved ${new Date(j.fetchedAt).toLocaleString()}. Prices are source-reported wholesale values, not guaranteed offers.`;
-    }catch(e){status.textContent=e.message;}
-  });
-
-  // Smart irrigation: rule-based, explicitly explainable decision support.
-  $f('irAdvice')?.addEventListener('click',()=>{
-    const m=Number($f('irMoisture').value),rain=Number($f('irRain').value),crop=$f('irCrop').value,stage=$f('irStage').value;
-    const out=$f('irResult');
-    if(!Number.isFinite(m)||m<0||m>100||!Number.isFinite(rain)||rain<0||rain>100){out.textContent='Enter soil moisture and rain chance between 0 and 100.';return;}
-    let title,reason,priority='Monitor';
-    if(m>=80){title='Avoid adding water for now; inspect drainage.';reason='The soil-moisture value you entered is already high. Check whether water is standing and whether the root zone is aerated.';priority='Low';}
-    else if(rain>=70 && m>=45){title='Consider postponing irrigation and recheck after rain.';reason='A high rain probability plus moderate-to-high reported moisture may make immediate irrigation unnecessary.';priority='Moderate';}
-    else if(m<30 && rain<40){title='Inspect the root zone and consider irrigation.';reason='The moisture value is low and little rain is expected. Check soil at root depth before irrigating; avoid overwatering.';priority='High';}
-    else {title='Continue monitoring; no strong irrigation signal from these inputs.';reason='Moisture and rain inputs do not indicate a clear immediate need. Recheck near the crop root zone, especially if the field has a slope or drainage issue.';priority='Monitor';}
-    out.innerHTML=`<b>${priority}: ${escF(title)}</b><p>${escF(reason)}</p><p class="note">Inputs: ${escF(crop)}, ${escF(stage)}, ${m}% soil moisture, ${rain}% rain chance. Crop water needs also depend on soil type, root depth and plant stage.</p>`;
-  });
-
-  // Offline-first farm calendar with optional account sync.
-  const TASK_KEY='gs_farm_tasks_v1', TASK_DELETE_KEY='gs_farm_task_deletes_v1';let farmTasks=[], deletedTaskIds=[];
-  try{deletedTaskIds=JSON.parse(localStorage.getItem(TASK_DELETE_KEY)||'[]');if(!Array.isArray(deletedTaskIds))deletedTaskIds=[];}catch(_){deletedTaskIds=[];}
-  try{farmTasks=JSON.parse(localStorage.getItem(TASK_KEY)||'[]');if(!Array.isArray(farmTasks))farmTasks=[];}catch(_){farmTasks=[];}
-  const localDate=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-  if($f('taskDate'))$f('taskDate').value=localDate();
-  const makeId=()=>{if(window.crypto?.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});};
-  function saveTasks(){localStorage.setItem(TASK_KEY,JSON.stringify(farmTasks));localStorage.setItem(TASK_DELETE_KEY,JSON.stringify(deletedTaskIds));renderTasks();syncTasksSoon();checkTaskAlerts();}
-  function renderTasks(){
-    const box=$f('taskList');if(!box)return;farmTasks.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    box.innerHTML=farmTasks.length?farmTasks.map(t=>`<div class="listing"><label class="chk"><input type="checkbox" data-task-done="${escF(t.id)}" ${t.done?'checked':''}><span><b>${escF(t.title)}</b><div class="meta">${escF(t.date||'No date')} · ${escF(t.category||'General')} ${t.done?'· Done':''}</div></span></label><button class="btn" data-task-delete="${escF(t.id)}">Delete</button></div>`).join(''):'<p class="note">No reminders yet. Add a task and due date.</p>';
-  }
-  $f('taskAdd')?.addEventListener('click',()=>{const title=$f('taskTitle').value.trim(),date=$f('taskDate').value;if(!title||!date){$f('taskStatus').textContent='Enter a task and due date.';return;}farmTasks.unshift({id:makeId(),title,date,category:$f('taskCategory').value||'General',done:false,updated_at:new Date().toISOString()});saveTasks();$f('taskTitle').value='';});
-  $f('taskList')?.addEventListener('change',e=>{const id=e.target.dataset.taskDone;if(!id)return;const t=farmTasks.find(x=>x.id===id);if(t){t.done=e.target.checked;t.updated_at=new Date().toISOString();saveTasks();}});
-  $f('taskList')?.addEventListener('click',e=>{const id=e.target.dataset.taskDelete;if(id){farmTasks=farmTasks.filter(t=>t.id!==id);if(!deletedTaskIds.includes(id))deletedTaskIds.push(id);saveTasks();}});
-  let syncTimer=null;
-  async function syncTasksSoon(){if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(syncTasks,900);}
-  async function syncTasks(){
-    if(typeof sb==='undefined'||!sb||typeof communityUser==='undefined'||!communityUser)return;
-    try{
-      const uid=communityUser.id;
-      const {data:remote,error}=await sb.from('farm_tasks').select('*').eq('user_id',uid);if(error)throw error;
-      const byId=new Map(farmTasks.map(t=>[t.id,t]));
-      if(deletedTaskIds.length){const del=await sb.from('farm_tasks').delete().eq('user_id',uid).in('id',deletedTaskIds);if(del.error)throw del.error;}
-      (remote||[]).forEach(t=>{if(deletedTaskIds.includes(t.id))return;const local=byId.get(t.id);if(!local || new Date(t.updated_at)>new Date(local.updated_at||0))byId.set(t.id,{id:t.id,title:t.title,date:t.due_date||t.date,category:t.category||'General',done:!!t.is_done,updated_at:t.updated_at||new Date().toISOString()});});
-      farmTasks=[...byId.values()];
-      if(farmTasks.length){const rows=farmTasks.map(t=>({id:t.id,user_id:uid,title:t.title,due_date:t.date,category:t.category,is_done:!!t.done,updated_at:t.updated_at||new Date().toISOString()}));await sb.from('farm_tasks').upsert(rows,{onConflict:'id'});} 
-      deletedTaskIds=[];localStorage.setItem(TASK_DELETE_KEY,'[]');localStorage.setItem(TASK_KEY,JSON.stringify(farmTasks));renderTasks();$f('taskStatus').textContent='Synced with your GramSutra account.';
-    }catch(e){console.warn('Farm task sync is offline/unavailable:',e.message);}
-  }
-  renderTasks();window.addEventListener('gramsutra-auth-ready',syncTasks);window.addEventListener('online',syncTasks);
-  function checkTaskAlerts(){if(!('Notification'in window)||Notification.permission!=='granted')return;const due=farmTasks.filter(t=>!t.done&&t.date<=localDate());if(!due.length)return;const marker='gs_task_alerts_v1';const seen=JSON.parse(localStorage.getItem(marker)||'[]');if(!seen.includes(due[0].id)){new Notification('Farm reminder', { body: due[0].title + ' is due today.' }); seen.push(due[0].id); localStorage.setItem(marker, JSON.stringify(seen));}}
-  $f('taskNotify')?.addEventListener('click',async()=>{if(!('Notification'in window)){$f('taskStatus').textContent='Notifications are not supported by this browser.';return;}const perm=await Notification.requestPermission();if(perm==='granted'){$f('taskStatus').textContent='Due-task alerts enabled.';checkTaskAlerts();}else{$f('taskStatus').textContent='Notifications are blocked. You can still use the offline reminder list.';}});
-  window.addEventListener('focus',checkTaskAlerts);checkTaskAlerts();
-
-  // Marketplace listings: Supabase-backed public-to-members board, or clearly local-only drafts.
-  const LOCAL_LISTINGS='gs_marketplace_local_v1';let localListings=[];
-  try{localListings=JSON.parse(localStorage.getItem(LOCAL_LISTINGS)||'[]');if(!Array.isArray(localListings))localListings=[];}catch(_){localListings=[];}
-  function marketplaceReady(){return typeof sb!=='undefined'&&!!sb&&typeof communityUser!=='undefined'&&!!communityUser;}
-  async function loadInquiries(){
-    const box=$f('marketInquiries');if(!box)return;
-    if(!marketplaceReady()){box.innerHTML='<p class="note">Sign in to view or reply to marketplace inquiries.</p>';return;}
-    try{
-      const [received,sent]=await Promise.all([
-        sb.from('listing_inquiries').select('id,message,response,status,created_at,profiles!listing_inquiries_sender_id_fkey(display_name),marketplace_listings!listing_inquiries_listing_id_fkey(title)').eq('owner_id',communityUser.id).order('created_at',{ascending:false}),
-        sb.from('listing_inquiries').select('id,message,response,status,created_at,marketplace_listings!listing_inquiries_listing_id_fkey(title)').eq('sender_id',communityUser.id).order('created_at',{ascending:false})
-      ]);
-      if(received.error)throw received.error;if(sent.error)throw sent.error;
-      const html=[];
-      (received.data||[]).forEach(x=>html.push(`<article class="listing"><b>Incoming · ${escF(x.marketplace_listings?.title||'Listing')}</b><p>${escF(x.message)}</p><div class="meta">From ${escF(x.profiles?.display_name || 'Farmer')} · ${new Date(x.created_at).toLocaleDateString('en-IN')}</div>${x.response?`<p><b>Reply:</b> ${escF(x.response)}</p>`:''}</article>`));
-      (sent.data||[]).forEach(x=>html.push(`<article class="listing"><b>Sent · ${escF(x.marketplace_listings?.title||'Listing')}</b><p>${escF(x.message)}</p><div class="meta">${new Date(x.created_at).toLocaleDateString('en-IN')}</div>${x.response?`<p><b>Seller reply:</b> ${escF(x.response)}</p>`:''}</article>`));
-      box.innerHTML=html.join('')||'<p class="note">No marketplace inquiries yet.</p>';
-    }catch(e){box.textContent='Could not load inquiries: '+e.message;}
-  }
-  async function loadListings(){
-    const box=$f('listingFeed');if(!box)return;
-    const filter=$f('listingFilter').value, query=$f('listingSearch').value.toLowerCase().trim();
-    let rows=[];
-    if(marketplaceReady()){
-      try{let q=sb.from('marketplace_listings').select('id,owner_id,listing_type,title,category,quantity,price,village,description,created_at,profiles(display_name)').eq('status','active').order('created_at',{ascending:false});
-        if(filter!=='all') q=q.eq('listing_type',filter); const {data,error}=await q;if(error)throw error;rows=data||[]; $f('listingStatus').textContent='Active marketplace listings loaded.';}
-      catch(e){$f('listingStatus').textContent='Marketplace backend issue: '+e.message;}
-    }else {rows=localListings.filter(x=>filter==='all'||x.listing_type===filter);$f('listingStatus').textContent='Local preview only. Configure Supabase and sign in to publish listings to other farmers.';}
-    rows=rows.filter(x=>(x.title+' '+x.category+' '+x.village+' '+x.description).toLowerCase().includes(query));
-    box.innerHTML=rows.length?rows.map(x=>`<article class="listing"><h3>${x.listing_type==='equipment'?'🚜':x.listing_type==='inputs'?'🌱':'🌾'} ${escF(x.title)}</h3><div class="price">₹${Number(x.price||0).toLocaleString('en-IN')}</div><div class="meta">${escF(x.village||'')} · ${escF(x.category||'General')} · ${escF(x.quantity||'')}${x.profiles?.display_name?` · Seller: ${escF(x.profiles.display_name)}`:''}</div><p>${escF(x.description||'')}</p>${marketplaceReady()?`<button class="btn" data-listing-inquiry="${x.id}">Send inquiry</button>`:''}</article>`).join(''):'<p class="note">No listings match your filter.</p>';
-    await loadInquiries();
-  }
-  $f('listingPublish')?.addEventListener('click',async()=>{
-    const title=$f('listingTitle').value.trim(),price=Number($f('listingPrice').value);
-    if(!title||!Number.isFinite(price)||price<0){$f('listingStatus').textContent='Enter a title and a valid non-negative price.';return;}
-    const record={listing_type:$f('listingType').value,title,category:$f('listingCategory').value.trim(),quantity:$f('listingQty').value.trim(),price,village:$f('listingVillage').value.trim()||(typeof PROF!=='undefined'&&PROF.village)||'Village',description:$f('listingDesc').value.trim()};
-    if(marketplaceReady()){
-      const {error}=await sb.from('marketplace_listings').insert({...record,owner_id:communityUser.id});if(error){$f('listingStatus').textContent='Could not publish: '+error.message;return;}$f('listingStatus').textContent='Listing published successfully.';
-    }else{
-      localListings.unshift({...record,id:'local-'+Date.now(),seller_name:(typeof PROF!=='undefined'&&PROF.name)||'This device'});localStorage.setItem(LOCAL_LISTINGS,JSON.stringify(localListings));$f('listingStatus').textContent='Saved locally. Sign in to publish to other farmers.';
-    }
-    ['listingTitle','listingCategory','listingQty','listingPrice','listingDesc','listingVillage'].forEach(id=>$f(id).value='');await loadListings();
-  });
-  $f('listingRefresh')?.addEventListener('click',loadListings);$f('listingFilter')?.addEventListener('change',loadListings);$f('listingSearch')?.addEventListener('input',loadListings);
-  $f('listingFeed')?.addEventListener('click',async e=>{const b=e.target.closest('[data-listing-inquiry]');if(!b)return;const msg=prompt('Write a short message to the seller:','Hello, I am interested in your listing.');if(!msg)return;const {error}=await sb.from('listing_inquiries').insert({listing_id:b.dataset.listingInquiry,sender_id:communityUser.id,owner_id:communityUser.id,message:msg,status:'new'});if(error){alert(error.message);return;}alert('Inquiry sent to the seller.');await loadInquiries();});
-  $f('marketInquiries')?.addEventListener('click',async e=>{const b=e.target.closest('[data-inquiry-reply]');if(!b)return;const response=prompt('Write your private reply to this farmer:');if(!response)return;const {error}=await sb.from('listing_inquiries').update({response,status:'replied',responded_at:new Date().toISOString()}).eq('id',b.dataset.inquiryReply);if(error){alert(error.message);return;}alert('Reply saved.');await loadInquiries();});
-  window.addEventListener('gramsutra-auth-ready',loadListings);window.addEventListener('gramsutra-auth-out',loadListings);loadListings();
-
-  // Official scheme entry points; do not state eligibility or benefit amounts as guaranteed.
-  const schemes=[
-    ['PM-KISAN','Income support scheme information and beneficiary services.','https://pmkisan.gov.in/'],
-    ['Pradhan Mantri Fasal Bima Yojana','Crop insurance enrolment, notices and claim information.','https://pmfby.gov.in/'],
-    ['Soil Health Card','Soil testing and nutrient-management information.','https://soilhealth.dac.gov.in/'],
-    ['Kisan Credit Card','Explore agriculture credit and lender information.','https://www.myscheme.gov.in/'],
-    ['myScheme','Search central and state government schemes by profile.','https://www.myscheme.gov.in/'],
-    ['Agmarknet','Agricultural market arrivals and price information.','https://agmarknet.gov.in/'],
-    ['Kisan Call Centre','Toll-free agriculture advice in local languages: 1800-180-1551.','https://www.dackkms.gov.in/Account/aboutus.aspx']
-  ];
-  $f('schemeList').innerHTML=schemes.map(s=>`<div class="scheme"><h3>${escF(s[0])}</h3><p class="note">${escF(s[1])}</p>${s[0]==='Kisan Call Centre'?'<a href="tel:18001801551">Call 1800-180-1551</a>':'<a href="'+s[2]+'" target="_blank" rel="noopener">Open portal</a>'}</div>`).join('');
-
-  // Multi-language voice input and spoken Pragati AI replies.
-  const askCard=document.querySelector('#ask .card');
-  if(askCard&&!$f('pragatiVoiceTools')){const tools=document.createElement('div');tools.id='pragatiVoiceTools';tools.className='callbar';tools.innerHTML='<button class="btn" id="pragatiSpeak">🔊 Read last reply</button><button class="btn" id="pragatiSave">💾 Save reply</button><label class="chk"><input type="checkbox" id="pragatiAutoSpeak"> Auto-speak replies</label>';askCard.appendChild(tools);}
-  $f('pragatiSpeak')?.addEventListener('click',speakLastReply);
-  const ADVICE_KEY='gs_saved_advice_v1';let savedAdvice=[];try{savedAdvice=JSON.parse(localStorage.getItem(ADVICE_KEY)||'[]');if(!Array.isArray(savedAdvice))savedAdvice=[];}catch(_){savedAdvice=[];}
-  function renderSavedAdvice(){const box=$f('savedAdviceList');if(!box)return;box.innerHTML=savedAdvice.length?savedAdvice.map(n=>`<div class="listing"><div class="meta">${new Date(n.savedAt).toLocaleString('en-IN')}</div><p>${escF(n.text||'')}</p><button class="btn" data-advice-delete="${escF(n.id||'')}">Delete</button></div>`).join(''):'<p class="note">No saved advice yet.</p>';} 
-  $f('pragatiSave')?.addEventListener('click',()=>{const last=[...$f('msgs').querySelectorAll('.msg.bot')].filter(x=>x.textContent.trim()&&x.textContent.trim()!=='Thinking…').pop();if(!last){if($f('gsVoiceStatus'))$f('gsVoiceStatus').textContent='There is no reply to save yet.';return;}const item={id:makeId(),savedAt:new Date().toISOString(),text:last.textContent.trim()};savedAdvice.unshift(item);localStorage.setItem(ADVICE_KEY,JSON.stringify(savedAdvice));renderSavedAdvice();if($f('gsVoiceStatus'))$f('gsVoiceStatus').textContent='Saved the latest AI reply for later.';});
-  $f('savedAdviceList')?.addEventListener('click',e=>{const id=e.target.dataset.adviceDelete;if(id){savedAdvice=savedAdvice.filter(n=>n.id!==id);localStorage.setItem(ADVICE_KEY,JSON.stringify(savedAdvice));renderSavedAdvice();}});
-  renderSavedAdvice();
-
-  const autoKey='gs_pragati_auto_speak';if($f('pragatiAutoSpeak')){$f('pragatiAutoSpeak').checked=localStorage.getItem(autoKey)==='1';$f('pragatiAutoSpeak')?.addEventListener('change',e=>localStorage.setItem(autoKey,e.target.checked?'1':'0'));}
-
-  if (Recognition) {
-    if (micButton) {
-      micButton.style.display = '';
-      micButton.title = 'Speak in your selected language';
-      micButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));
-    }
-  }
-
-  const baseShow=typeof show==='function'?show:null;
-  if(baseShow){show=function(id){baseShow(id);if(id==='fieldhealth')setTimeout(loadLeaflet,140);if(id==='marketplace')loadListings();};}
-
-  // Useful status hints and avoid presenting the illustrative dashboard values as live.
-  const demoNote=document.querySelector('#home .map-note');if(demoNote)demoNote.textContent='Illustrative field-health preview · use Live satellite health to analyse a drawn field';
-  if($f('top-village') && typeof PROF!=='undefined' && PROF.village)$f('top-village').textContent=PROF.village;
-  const hash=location.hash.slice(1);if(extraModules.some(m=>m[0]===hash)){show(hash);if(hash==='fieldhealth')setTimeout(loadLeaflet,150);}
 })();
+
+const PORT = process.env.PORT || 3000;
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const PUBLIC = path.join(__dirname, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+
+function json(res, status, body) { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); }
+const safeText = (v, max=80) => String(v || '').trim().slice(0, max);
+async function getWeather(url) { const r = await fetch(url, { headers: { accept: 'application/json' } }); if (!r.ok) throw new Error('Weather provider returned ' + r.status); return r.json(); }
+
+// Simple per-IP limit: 30 chat calls per 10 minutes.
+const hits = new Map();
+const translateHits = new Map();
+function limited(ip) {
+  const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < 600000);
+  list.push(now); hits.set(ip, list);
+  return list.length > 30;
+}
+
+function geminiErrorMessage(status, data) {
+  const providerMessage = data?.error?.message || 'Google Gemini rejected the request.';
+  if (status === 400) return 'Gemini could not process this request: ' + providerMessage;
+  if (status === 401 || status === 403) return 'Google Gemini rejected the API key or project permissions. Create/check the key in Google AI Studio and confirm the Gemini API is enabled.';
+  if (status === 404) return 'The configured Gemini model was not found. Check GEMINI_MODEL against the models available to your API key.';
+  if (status === 429) return 'Gemini API quota or rate limit reached. Check Google AI Studio → Usage and Limits; wait for the quota window or review billing.';
+  if (status >= 500) return 'Google Gemini is temporarily unavailable. Please retry shortly.';
+  return providerMessage;
+}
+
+function groqErrorMessage(status, data) {
+  const message = data?.error?.message || 'Groq rejected the request.';
+  if (status === 401 || status === 403) return 'Groq rejected the API key or account permissions. Check GROQ_API_KEY in Render → Environment.';
+  if (status === 404) return 'The configured Groq model was not found. Check GROQ_MODEL against the models available to your Groq account.';
+  if (status === 429) return 'Groq rate limit or quota reached. Check your GroqCloud limits and try again later.';
+  if (status >= 500) return 'Groq is temporarily unavailable. Please retry shortly.';
+  return 'Groq could not process this request: ' + message;
+}
+
+function readBody(req, max = 300000) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', c => { data += c; if (data.length > max) { reject(new Error('too large')); req.destroy(); } });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
+
+const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://localhost,capacitor://localhost,http://localhost').split(',').map(x => x.trim()).filter(Boolean);
+http.createServer(async (req, res) => {
+  const o = req.headers.origin;
+  if (o && ORIGINS.includes(o)) {
+    res.setHeader('Access-Control-Allow-Origin', o);
+    res.setHeader('Access-Control-Allow-Headers', 'content-type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  const parsedUrl = new URL(req.url, 'http://localhost');
+  if (req.method === 'GET' && parsedUrl.pathname === '/api/weather') {
+    const lat = Number(parsedUrl.searchParams.get('lat')), lon = Number(parsedUrl.searchParams.get('lon'));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json(res, 400, { error: 'Valid latitude and longitude are required.' });
+    try {
+      const q = new URL('https://api.open-meteo.com/v1/forecast');
+      q.search = new URLSearchParams({ latitude: String(lat), longitude: String(lon), current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m', hourly: 'precipitation_probability,precipitation,temperature_2m', daily: 'precipitation_probability_max,temperature_2m_max,temperature_2m_min,weather_code', forecast_days: '3', timezone: 'auto' }).toString();
+      const data = await getWeather(q);
+      return json(res, 200, { source: 'Open-Meteo', fetchedAt: new Date().toISOString(), data });
+    } catch (e) { return json(res, 502, { error: 'Live weather is temporarily unavailable.', detail: e.message }); }
+  }
+  if (req.method === 'GET' && parsedUrl.pathname === '/api/market') {
+    if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many market-data requests. Please try later.' });
+    const apiKey = process.env.DATA_GOV_IN_API_KEY;
+    if (!apiKey) return json(res, 503, { error: 'Mandi prices need a data.gov.in API key. Add DATA_GOV_IN_API_KEY on the server.' });
+    const commodity = safeText(parsedUrl.searchParams.get('commodity'), 60), state = safeText(parsedUrl.searchParams.get('state'), 60), district = safeText(parsedUrl.searchParams.get('district'), 60);
+    const q = new URL('https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070');
+    q.searchParams.set('api-key', apiKey); q.searchParams.set('format', 'json'); q.searchParams.set('limit', '100'); q.searchParams.set('sort[Arrival_Date]', 'desc');
+    if (commodity) q.searchParams.set('filters[commodity]', commodity);
+    if (state) q.searchParams.set('filters[state]', state);
+    if (district) q.searchParams.set('filters[district]', district);
+    try { const r = await fetch(q, { headers: { accept: 'application/json' } }); if (!r.ok) throw new Error('data.gov.in returned ' + r.status); const data = await r.json(); return json(res, 200, { source: 'data.gov.in Agmarknet', fetchedAt: new Date().toISOString(), records: data.records || [], total: data.total || 0 }); }
+    catch (e) { return json(res, 502, { error: 'Mandi price provider is temporarily unavailable.', detail: e.message }); }
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/crop-diagnose') {
+    const groqKey = process.env.GROQ_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!groqKey && !geminiKey) return json(res, 503, { error: 'Photo diagnosis is not configured. Add GROQ_API_KEY (recommended) or GEMINI_API_KEY to the server environment.' });
+    if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many diagnosis requests. Please try later.' });
+    try {
+      const body = JSON.parse(await readBody(req, 12_000_000));
+      const mime = String(body.mimeType || ''); const image = String(body.imageBase64 || '');
+      if (!['image/jpeg','image/png','image/webp'].includes(mime) || !image || image.length > 10_000_000) return json(res, 400, { error: 'Upload a JPEG, PNG or WEBP image under 7 MB.' });
+      const crop = safeText(body.crop, 60), notes = safeText(body.notes, 1000), language = safeText(body.language, 40) || 'English';
+      const system = 'You are Pragati AI, a cautious Indian crop-health assistant. Inspect the supplied crop image. The first line of your reply must be exactly one of: VERDICT: HEALTHY, VERDICT: NEEDS_ATTENTION, VERDICT: UNHEALTHY, VERDICT: UNSURE (use UNSURE if the image is unclear or not a crop plant). Then use clear headings: What I can see; Possible causes (2-4, never claim certainty); What to check next; Safe first steps; When to contact an expert. Give practical, low-risk steps. Never prescribe pesticide products, chemical names, or doses. Explain that similar symptoms can have different causes and a photo cannot confirm a diagnosis. If the image is unclear, ask for a sharper close-up and a whole-plant photo. Answer entirely in the requested language.';
+      let text = '', model = '';
+      if (groqKey) {
+        model = process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b';
+        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groqKey },
+          body: JSON.stringify({ model, messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: [
+              { type: 'text', text: 'Crop: ' + (crop || 'not specified') + '. Farmer observations: ' + (notes || 'not provided') + '. Reply in ' + language + '. Examine the attached image cautiously.' },
+              { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + image } }
+            ] }
+          ], temperature: 0.2, max_completion_tokens: 1000 }), signal: AbortSignal.timeout(90000)
+        });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const msg = out?.error?.message || 'Groq vision request failed.';
+          return json(res, r.status, { error: r.status === 401 || r.status === 403 ? 'Groq rejected the API key. Check GROQ_API_KEY in Render.' : r.status === 429 ? 'Groq rate limit or quota reached. Please try again later.' : 'Crop photo analysis failed: ' + msg });
+        }
+        text = out.choices?.[0]?.message?.content || '';
+      } else {
+        model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey }, body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: 'Crop: ' + (crop || 'not specified') + '. Language: ' + language + '. Farmer notes: ' + (notes || 'not provided') + '. Please inspect cautiously.' }, { inlineData: { mimeType: mime, data: image } }] }], generationConfig: { maxOutputTokens: 1000, temperature: 0.2 } }), signal: AbortSignal.timeout(90000) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) return json(res, r.status, { error: geminiErrorMessage(r.status, out) });
+        text = (out.candidates?.[0]?.content?.parts || []).map(x => x.text || '').filter(Boolean).join('\n');
+      }
+      if (!text) return json(res, 502, { error: 'The AI returned an empty result. Please try a clearer crop photo.' });
+      return json(res, 200, { text, model, provider: groqKey ? 'Groq Vision' : 'Google Gemini', advisory: 'AI suggestions are not a confirmed diagnosis. Verify with a local KVK or agriculture officer before treatment.' });
+    } catch (e) { const timeout = e.name === 'TimeoutError' || e.name === 'AbortError'; return json(res, timeout ? 504 : 502, { error: timeout ? 'AI took too long to analyse the image. Please try again.' : 'Could not process the crop image: ' + e.message }); }
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/satellite/ndvi') {
+    const clientId = process.env.SENTINELHUB_CLIENT_ID, clientSecret = process.env.SENTINELHUB_CLIENT_SECRET;
+    if (!clientId || !clientSecret) return json(res, 503, { error: 'Live crop-health imagery needs Sentinel Hub client credentials configured on the server.' });
+    if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many satellite-analysis requests. Please try later.' });
+    try {
+      const body = JSON.parse(await readBody(req, 100000)); const coords = body.geometry?.coordinates?.[0];
+      if (!Array.isArray(coords) || coords.length < 4 || coords.length > 200) return json(res, 400, { error: 'Draw a field boundary with at least three points first.' });
+      for (const pair of coords) if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite) || Math.abs(pair[0]) > 180 || Math.abs(pair[1]) > 90) return json(res, 400, { error: 'Invalid field boundary coordinates.' });
+      const lons=coords.map(p=>p[0]), lats=coords.map(p=>p[1]);
+      if (Math.max(...lons)-Math.min(...lons) > 0.25 || Math.max(...lats)-Math.min(...lats) > 0.25) return json(res, 400, { error: 'For performance and cost control, analyse a single field boundary no larger than about 25 km across.' });
+      const tokenRes = await fetch('https://services.sentinel-hub.com/auth/realms/main/protocol/openid-connect/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }) });
+      const tokenData = await tokenRes.json(); if (!tokenRes.ok) throw new Error('Sentinel Hub authentication failed: ' + (tokenData.error_description || tokenRes.status));
+      const to = new Date().toISOString(), from = new Date(Date.now() - 45*86400000).toISOString();
+      const evalscript = `//VERSION=3\nfunction setup(){return {input:[{bands:["B04","B08"],units:"REFLECTANCE"}],output:{bands:4,sampleType:"UINT8"}};}\nfunction evaluatePixel(s){let d=s.B08+s.B04;if(d<=0)return [0,0,0,0];let n=(s.B08-s.B04)/d;if(n<0.15)return [210,45,45,210];if(n<0.30)return [239,130,40,210];if(n<0.45)return [238,207,55,210];if(n<0.60)return [143,190,72,210];return [28,145,67,210];}`;
+      const processRes = await fetch('https://services.sentinel-hub.com/api/v1/process', { method: 'POST', headers: { authorization: 'Bearer ' + tokenData.access_token, 'content-type': 'application/json', accept: 'image/png' }, body: JSON.stringify({ input: { bounds: { geometry: { type: 'Polygon', coordinates: [coords] }, properties: { crs: 'http://www.opengis.net/def/crs/OGC/1.3/CRS84' } }, data: [{ type: 'sentinel-2-l2a', dataFilter: { timeRange: { from, to }, maxCloudCoverage: 35, mosaickingOrder: 'leastCC' } }] }, output: { width: 512, height: 512, responses: [{ identifier: 'default', format: { type: 'image/png' } }] }, evalscript }) });
+      if (!processRes.ok) { const msg = await processRes.text(); throw new Error('Sentinel Hub imagery unavailable: ' + msg.slice(0, 500)); }
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-imagery-source': 'Sentinel-2 L2A / Sentinel Hub', 'x-analysis-window': '45 days' }); return res.end(Buffer.from(await processRes.arrayBuffer()));
+    } catch (e) { return json(res, 502, { error: e.message }); }
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/account/delete') {
+    const base = process.env.SUPABASE_URL, svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!base || !svc) return json(res, 503, { error: 'Account deletion is not configured on the server.' });
+    if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many requests. Please try later.' });
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (!token) return json(res, 401, { error: 'Please sign in first.' });
+    try {
+      const who = await fetch(base + '/auth/v1/user', { headers: { apikey: svc, authorization: 'Bearer ' + token } });
+      if (!who.ok) return json(res, 401, { error: 'Your session expired. Sign in again, then retry.' });
+      const user = await who.json();
+      const del = await fetch(base + '/auth/v1/admin/users/' + encodeURIComponent(user.id), { method: 'DELETE', headers: { apikey: svc, authorization: 'Bearer ' + svc } });
+      if (!del.ok) return json(res, 502, { error: 'Could not delete the account. Please try again.' });
+      return json(res, 200, { ok: true });
+    } catch (e) { return json(res, 502, { error: 'Could not reach the account service.' }); }
+  }
+  if (req.method === 'GET' && parsedUrl.pathname === '/api/health') {
+    const chatProvider = process.env.GROQ_API_KEY ? 'Groq API' : (process.env.GEMINI_API_KEY ? 'Google Gemini API' : null);
+    return json(res, 200, {
+      ok: true,
+      service: 'GramSutra API',
+      chatConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
+      provider: chatProvider,
+      model: process.env.GROQ_API_KEY ? GROQ_MODEL : (process.env.GEMINI_API_KEY ? GEMINI_MODEL : null),
+      translationConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
+      cropDiagnosisConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
+      cropVisionProvider: process.env.GROQ_API_KEY ? 'Groq Vision' : (process.env.GEMINI_API_KEY ? 'Google Gemini Vision' : null),
+      cropVisionModel: process.env.GROQ_API_KEY ? (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b') : (process.env.GEMINI_API_KEY ? GEMINI_MODEL : null),
+      hint: chatProvider ? chatProvider + ' is configured.' : 'Add GROQ_API_KEY (recommended) or GEMINI_API_KEY in your hosting environment.'
+    });
+  }
+  if (req.method === 'GET' && req.url === '/api/ice-config') {
+    const iceServers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    const turnUrls = (process.env.TURN_URLS || '').split(',').map(x => x.trim()).filter(Boolean);
+    const sharedSecret = process.env.TURN_SHARED_SECRET;
+    if (turnUrls.length && sharedSecret) {
+      const ttl = Math.max(300, Math.min(86400, Number(process.env.TURN_TTL_SECONDS || 3600)));
+      const username = `${Math.floor(Date.now() / 1000) + ttl}:gramsutra`;
+      const credential = crypto.createHmac('sha1', sharedSecret).update(username).digest('base64');
+      iceServers.push({ urls: turnUrls, username, credential });
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify({ iceServers, turnConfigured: iceServers.length > 2 }));
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/translate') {
+    const groqKey = process.env.GROQ_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!groqKey && !geminiKey) return json(res, 503, { error: 'App translation is not configured. Add GROQ_API_KEY (recommended) or GEMINI_API_KEY in Render → Environment.' });
+    const ip = req.socket.remoteAddress || 'unknown';
+    const now = Date.now(), recent = (translateHits.get(ip) || []).filter(t => now - t < 600000);
+    if (recent.length >= 15) return json(res, 429, { error: 'Translation limit reached. Please wait a few minutes.' });
+    recent.push(now); translateHits.set(ip, recent);
+    let payload;
+    try { payload = JSON.parse(await readBody(req, 40000)); }
+    catch (e) { return json(res, 400, { error: 'Translation request was not valid JSON or was too large.' }); }
+    const language = safeText(payload?.language, 40);
+    const texts = Array.isArray(payload?.texts) ? payload.texts : [];
+    if (!language || !texts.length || texts.length > 80 || texts.some(t => typeof t !== 'string' || t.length > 500)) return json(res, 400, { error: 'Send up to 80 short interface strings and a target language.' });
+    if (language.toLowerCase() === 'english') return json(res, 200, { translations: texts });
+    try {
+      const prompt = 'You are a professional localization translator for GramSutra AI, an Indian farming application. Translate the following JSON array of short user-interface strings into ' + language + '. Return ONLY a valid JSON object with one property named translations, whose value is an array containing exactly ' + texts.length + ' translated strings in the same order. Preserve numbers, units, currency symbols, percentages, emoji, punctuation, and placeholders. Use natural, simple language familiar to Indian farmers. Do not omit, combine, explain, or add strings. Keep product names, brand names, URLs, API/source names, and technical abbreviations such as AI, GPS, NDVI, Open-Meteo, and Supabase unchanged where appropriate. Input JSON: ' + JSON.stringify(texts);
+      let translated, model, provider;
+      if (groqKey) {
+        model = process.env.GROQ_MODEL || GROQ_MODEL; provider = 'Groq API';
+        const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groqKey }, body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.1, max_completion_tokens: 8192, response_format: { type: 'json_object' } }), signal: AbortSignal.timeout(60000) });
+        const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = {}; }
+        if (!upstream.ok) return json(res, upstream.status, { error: groqErrorMessage(upstream.status, data) });
+        const answer = data.choices?.[0]?.message?.content || '';
+        try { const parsed = JSON.parse(answer.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); translated = Array.isArray(parsed) ? parsed : parsed.translations; } catch { return json(res, 502, { error: 'Groq returned an invalid translation response. Please retry.' }); }
+      } else {
+        model = GEMINI_MODEL; provider = 'Google Gemini API';
+        const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+        const upstream = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: 'application/json' } }), signal: AbortSignal.timeout(60000) });
+        const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = {}; }
+        if (!upstream.ok) return json(res, upstream.status, { error: geminiErrorMessage(upstream.status, data) });
+        const answer = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim();
+        try { const parsed = JSON.parse(answer.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); translated = Array.isArray(parsed) ? parsed : parsed.translations; } catch { return json(res, 502, { error: 'The translation service returned an invalid response. Please retry.' }); }
+      }
+      if (!Array.isArray(translated) || translated.length !== texts.length || translated.some(x => typeof x !== 'string')) return json(res, 502, { error: 'The translation service returned an incomplete translation. Please retry.' });
+      return json(res, 200, { translations: translated, language, model, provider });
+    } catch (e) {
+      const timeout = e.name === 'TimeoutError' || e.name === 'AbortError';
+      return json(res, timeout ? 504 : 502, { error: timeout ? 'Translation took too long. Please retry.' : 'The translation service is temporarily unreachable.' });
+    }
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/search') {
+    if (!process.env.TAVILY_API_KEY) return json(res, 503, { error: 'Web search is not enabled yet. Add TAVILY_API_KEY in Render Environment.' });
+    let payload; try { payload = JSON.parse(await readBody(req, 20000)); } catch { return json(res,400,{error:'Invalid search request.'}); }
+    const query = safeText(payload.query, 300); if (!query) return json(res,400,{error:'Enter a search query.'});
+    try { const upstream = await fetch('https://api.tavily.com/search',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({api_key:process.env.TAVILY_API_KEY,query,search_depth:'basic',max_results:5}) ,signal:AbortSignal.timeout(20000)});
+      const data=await upstream.json(); if(!upstream.ok)return json(res,upstream.status,{error:data?.error||'Search provider error.'});
+      return json(res,200,{results:(data.results||[]).map(x=>({title:x.title,url:x.url,content:String(x.content||'').slice(0,1200)}))});
+    }catch(e){return json(res,502,{error:'Web search provider could not be reached.'});}
+  }
+  if (req.method === 'POST' && parsedUrl.pathname === '/api/chat') {
+    const groqKey = process.env.GROQ_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!groqKey && !geminiKey) return json(res, 503, { error: 'Pragati AI is not configured: add GROQ_API_KEY (recommended) or GEMINI_API_KEY in Render → Environment, then redeploy.' });
+    if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many requests from this connection. Please wait a few minutes and try again.' });
+    let payload;
+    try { payload = JSON.parse(await readBody(req, 1_500_000)); }
+    catch (e) { return json(res, 400, { error: e.message === 'too large' ? 'Your chat message is too large. Please shorten it.' : 'The chat request was not valid JSON.' }); }
+    if (!payload || !Array.isArray(payload.messages) || payload.messages.length === 0) return json(res, 400, { error: 'The chat request is missing its conversation messages. Please send your question again.' });
+    try {
+      if (groqKey) {
+        const model = process.env.GROQ_MODEL || GROQ_MODEL;
+        const messages = [];
+        if (payload.system) messages.push({ role: 'system', content: String(payload.system) });
+        const toolNames = new Map();
+        for (const message of payload.messages) {
+          const source = message.content;
+          if (message.role === 'assistant' && Array.isArray(source)) {
+            const textParts = source.filter(b => b?.type === 'text' && b.text).map(b => String(b.text));
+            const toolCalls = source.filter(b => b?.type === 'tool_use' && b.name).map(b => {
+              const id = String(b.id || crypto.randomUUID()); toolNames.set(id, String(b.name));
+              return { id, type: 'function', function: { name: String(b.name), arguments: JSON.stringify(b.input || {}) } };
+            });
+            if (textParts.length || toolCalls.length) messages.push({ role: 'assistant', ...(textParts.length ? { content: textParts.join('\n') } : { content: null }), ...(toolCalls.length ? { tool_calls: toolCalls } : {}) });
+          } else if (Array.isArray(source)) {
+            for (const block of source) {
+              if (block?.type === 'tool_result') {
+                const content = typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? null);
+                messages.push({ role: 'tool', tool_call_id: String(block.tool_use_id || ''), content });
+              } else if (block?.type === 'text' && block.text) messages.push({ role: 'user', content: String(block.text) });
+            }
+          } else if (typeof source === 'string' && source.trim()) messages.push({ role: message.role === 'assistant' ? 'assistant' : 'user', content: source });
+        }
+        const tools = Array.isArray(payload.tools) ? payload.tools.filter(t => t && t.name).map(t => ({ type: 'function', function: { name: String(t.name), description: String(t.description || ''), parameters: t.input_schema || { type: 'object', properties: {} } } })) : [];
+        const requestBody = { model, messages, temperature: 0.25, max_completion_tokens: 1200, ...(tools.length ? { tools, tool_choice: 'auto' } : {}) };
+        const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groqKey }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(90000) });
+        const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) || 'Groq returned an unreadable response.' } }; }
+        if (!upstream.ok) { const message = groqErrorMessage(upstream.status, data); console.error('Groq chat API error', upstream.status, data?.error?.message || raw.slice(0, 300)); return json(res, upstream.status, { error: message, providerStatus: upstream.status, model }); }
+        const choice = data.choices?.[0]; const answer = choice?.message || {}; const content = [];
+        if (typeof answer.content === 'string' && answer.content.trim()) content.push({ type: 'text', text: answer.content });
+        for (const call of answer.tool_calls || []) {
+          let input = {}; try { input = JSON.parse(call.function?.arguments || '{}'); } catch { input = {}; }
+          if (call.function?.name) content.push({ type: 'tool_use', id: String(call.id || crypto.randomUUID()), name: call.function.name, input });
+        }
+        if (!content.length) return json(res, 502, { error: 'Groq returned no text or tool action. Please try again.' });
+        return json(res, 200, { content, model, provider: 'Groq API' });
+      }
+
+      // Gemini fallback remains available when GROQ_API_KEY is not configured.
+      const model = GEMINI_MODEL;
+      const contents = []; const toolNames = new Map();
+      for (const message of payload.messages) {
+        if (message.role === 'assistant' && Array.isArray(message.content)) for (const block of message.content) if (block?.type === 'tool_use' && block.id && block.name) toolNames.set(String(block.id), String(block.name));
+        const role = message.role === 'assistant' ? 'model' : 'user'; const source = message.content; const parts = [];
+        if (typeof source === 'string') { if (source.trim()) parts.push({ text: source }); }
+        else if (Array.isArray(source)) for (const block of source) {
+          if (!block || typeof block !== 'object') continue;
+          if (block.type === 'text' && block.text) parts.push({ text: String(block.text) });
+          else if (block.type === 'tool_use' && block.name) parts.push({ functionCall: { id: String(block.id || crypto.randomUUID()), name: String(block.name), args: block.input || {} } });
+          else if (block.type === 'tool_result') { let result = block.content; if (typeof result === 'string') { try { result = JSON.parse(result); } catch { result = { text: result }; } } parts.push({ functionResponse: { id: String(block.tool_use_id || ''), name: String(block.name || toolNames.get(String(block.tool_use_id || '')) || 'tool_result'), response: { result: result ?? null } } }); }
+        }
+        if (parts.length) contents.push({ role, parts });
+      }
+      const tools = Array.isArray(payload.tools) ? payload.tools.filter(t => t && t.name).map(t => ({ name: String(t.name), description: String(t.description || ''), parameters: t.input_schema || { type: 'object', properties: {} } })) : [];
+      const requestBody = { systemInstruction: { parts: [{ text: String(payload.system || '') }] }, contents, generationConfig: { maxOutputTokens: 1200 }, ...(tools.length ? { tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: 'AUTO' } } } : {}) };
+      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      const upstream = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(90000) });
+      const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) || 'Gemini returned an unreadable response.' } }; }
+      if (!upstream.ok) { const message = geminiErrorMessage(upstream.status, data); console.error('Gemini API error', upstream.status, data?.error?.message || raw.slice(0, 300)); return json(res, upstream.status, { error: message, providerStatus: upstream.status, model }); }
+      const parts = data.candidates?.[0]?.content?.parts || []; const content = [];
+      for (const part of parts) { if (typeof part.text === 'string' && part.text) content.push({ type: 'text', text: part.text }); if (part.functionCall?.name) content.push({ type: 'tool_use', id: String(part.functionCall.id || crypto.randomUUID()), name: part.functionCall.name, input: part.functionCall.args || {} }); }
+      if (!content.length && data.promptFeedback?.blockReason) return json(res, 400, { error: 'Gemini blocked this request (' + data.promptFeedback.blockReason + '). Please rephrase your question.' });
+      if (!content.length) return json(res, 502, { error: 'Gemini returned no text or tool action. Please try again.' });
+      return json(res, 200, { content, model, provider: 'Google Gemini API' });
+    } catch (e) {
+      const timeout = e.name === 'TimeoutError' || e.name === 'AbortError';
+      console.error('AI chat request failed:', e.message);
+      return json(res, timeout ? 504 : 502, { error: timeout ? 'Pragati AI took too long to respond. Please try again.' : 'The GramSutra server could not reach the configured AI provider. Check the server logs and try again.', detail: process.env.NODE_ENV === 'development' ? e.message : undefined });
+    }
+  }
+
+  const file = req.url === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0]);
+  const full = path.normalize(path.join(PUBLIC, file));
+  if (!full.startsWith(PUBLIC) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(full)] || 'application/octet-stream' });
+  fs.createReadStream(full).pipe(res);
+}).listen(PORT, '0.0.0.0', () => console.log('GramSutra AI listening on port ' + PORT));
