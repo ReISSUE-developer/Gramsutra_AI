@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Welcome · GramSutra AI</title>
+<meta name="description" content="GramSutra AI: weather, mandi prices, crop health and Pragati AI for Indian farmers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@600&display=swap" rel="stylesheet">
+<script>if (/Chrome\//.test(navigator.userAgent)) document.documentElement.classList.add('liquid');</script>
+<style>
+  :root{
+    --bg:#06070c; --text:#e8ebf7; --soft:rgba(232,235,247,.72); --muted:rgba(232,235,247,.45);
+    --edge:rgba(255,255,255,.12); --rim:rgba(255,255,255,.22); --rim-low:rgba(255,255,255,.05);
+    --accent:#8fd18a; --accent-2:#e9c46a; --thumb:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
+    font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+
+  /* ---------- glass material ---------- */
+  .glass{position:relative;isolation:isolate;
+    background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+    border:1px solid var(--edge);
+    box-shadow:inset 1px 1px 0 var(--rim),inset -1px -1px 0 var(--rim-low),inset 0 0 24px rgba(140,200,150,.05),
+      0 16px 48px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35);
+    -webkit-backdrop-filter:blur(var(--blur,6px)) saturate(170%);backdrop-filter:blur(var(--blur,6px)) saturate(170%)}
+  html.liquid .glass.refract{backdrop-filter:url(#liquid-glass) blur(var(--blur,6px)) saturate(170%)}
+  .glass::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 48%)}
+
+  /* ---------- top bar ---------- */
+  .top{position:fixed;z-index:30;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+  .top > *{pointer-events:auto}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;letter-spacing:-.01em;
+    text-shadow:0 0 10px var(--bg)}
+  .brand svg{width:22px;height:22px;color:var(--accent)}
+  .enter{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 16px;border-radius:999px;
+    font-size:13.5px;font-weight:500;color:var(--text);--blur:10px;transition:background .25s}
+  .enter:hover{background:rgba(255,255,255,.1)}
+  .enter svg{width:15px;height:15px}
+
+  .choices{position:fixed;z-index:30;top:max(16px,env(safe-area-inset-top));left:50%;translate:-50% 0;
+    display:flex;gap:2px;padding:4px;border-radius:999px;--blur:5px;max-width:calc(100vw - 340px);
+    overflow-x:auto;scrollbar-width:none}
+  .choices::-webkit-scrollbar{display:none}
+  .thumb{position:absolute;top:0;left:0;height:30px;border-radius:999px;background:var(--thumb);
+    box-shadow:inset 0 1px 0 var(--rim),0 2px 8px #0000001f;
+    transition:translate .35s cubic-bezier(.3,1.3,.5,1),width .35s cubic-bezier(.3,1.3,.5,1);pointer-events:none}
+  .choices button{position:relative;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 10px;
+    border:0;background:none;font:500 12.5px/1 inherit;font-family:inherit;color:var(--muted);cursor:pointer;
+    white-space:nowrap;border-radius:999px;transition:color .3s}
+  .choices button:hover{color:var(--soft)}
+  .choices button[aria-checked=true]{color:var(--text)}
+  .choices button:focus-visible{outline:2px solid rgba(143,209,138,.5);outline-offset:-2px}
+  .dot{width:9px;height:9px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 50%,white),var(--c) 70%)}
+
+  /* ---------- centre stage ---------- */
+  .stage{position:fixed;top:50%;left:50%;translate:-50% -50%;width:min(640px,calc(100vw - 32px));
+    display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;z-index:5}
+  .mark{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;--blur:8px}
+  .mark svg{width:28px;height:28px;color:var(--accent);filter:drop-shadow(0 0 8px rgba(143,209,138,.35))}
+  .hello{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent-2);text-shadow:0 0 8px var(--bg),0 0 20px var(--bg);min-height:1em;transition:opacity .4s}
+  h1{margin:0;font-size:clamp(28px,5.4vw,44px);font-weight:600;letter-spacing:-.03em;line-height:1.08;
+    text-shadow:0 0 8px var(--bg),0 0 28px var(--bg),0 0 48px var(--bg)}
+  h1 span{color:var(--accent)}
+  .sub{margin:-4px 0 4px;font-size:15px;line-height:1.5;color:var(--soft);max-width:440px;
+    text-shadow:0 0 6px var(--bg),0 0 20px var(--bg)}
+
+  .composer{width:100%;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;--blur:7px;
+    transition:border-color .3s,box-shadow .3s}
+  .composer:focus-within{border-color:rgba(143,209,138,.4);box-shadow:inset 1px 1px 0 var(--rim),0 0 0 3px rgba(143,209,138,.12),0 16px 48px rgba(0,0,0,.5)}
+  .composer svg.spark{width:18px;height:18px;color:var(--accent);flex:none}
+  .composer input{flex:1;min-width:0;border:0;outline:0;background:none;color:#f0f0f0;font:400 15.5px/1.4 inherit;font-family:inherit}
+  .composer input::placeholder{color:#8d918d}
+  .send{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+    background:#3a3a3a;color:#e6e6e6;transition:background .2s,color .2s}
+  .send:disabled{background:#2c2e30;color:#6f7270;cursor:default}
+  .send:not(:disabled):hover{background:var(--accent);color:#0c1a0c}
+  .send svg{width:17px;height:17px}
+
+  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 11px;border-radius:999px;
+    font-size:13px;color:#d4d8d4;--blur:6px;transition:background .25s,color .25s}
+  .chip:hover{background:rgba(255,255,255,.1);color:#fff}
+  .chip svg{width:15px;height:15px;opacity:.85}
+
+  .lang{display:flex;gap:4px;font-size:12px;color:var(--muted);text-shadow:0 0 8px var(--bg)}
+  .lang button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 6px;border-radius:6px}
+  .lang button:hover,.lang button[aria-pressed=true]{color:var(--text)}
+
+  .hint{position:fixed;left:14px;bottom:max(12px,env(safe-area-inset-bottom));margin:0;
+    font:600 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.02em;color:var(--muted);
+    user-select:none;pointer-events:none;text-shadow:0 0 6px var(--bg)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:920px){
+    .choices{flex-wrap:wrap;justify-content:center;row-gap:2px;overflow:visible;border-radius:20px;
+      top:calc(max(16px,env(safe-area-inset-top)) + 46px);left:12px;right:12px;translate:none;
+      width:fit-content;max-width:none;margin:0 auto}
+  }
+  @media (max-height:560px){
+    .choices{flex-wrap:nowrap;overflow-x:auto;border-radius:999px;top:max(12px,env(safe-area-inset-top));
+      left:50%;right:auto;translate:-50% 0;max-width:calc(100vw - 360px);margin:0}
+  }
+  @media (max-width:640px){
+    .choices button{height:28px;padding:0 9px 0 8px;gap:6px;font-size:12px}
+    .thumb{height:28px}
+    .brand span{display:none}
+    .chips .chip span{display:none}.chip{padding:0 11px}
+    .sub{font-size:14px}
+    .stage{top:calc(50% + 34px)}
+  }
+  @media (max-height:560px){
+    .mark,.sub{display:none}
+    .stage{gap:12px;top:calc(50% + 24px)}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="liquid-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.007 0.011" numOctaves="2" seed="11" result="noise"/>
+    <feGaussianBlur in="noise" stdDeviation="2" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="top">
+  <a class="brand" href="/" aria-label="GramSutra AI home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M12 10c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6Z"/><path d="M12 14c0-3-2.2-5-5.5-5 0 3 2.2 5 5.5 5Z"/><path d="M8 21h8"/></svg>
+    <span>GramSutra AI</span>
+  </a>
+  <a class="enter glass" href="/#home">Open app
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </a>
+</div>
+
+<div class="choices glass" role="radiogroup" aria-label="Background animal">
+  <span class="thumb" aria-hidden="true"></span>
+</div>
+
+<main class="stage">
+  <div class="mark glass refract" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M12 10c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6Z"/><path d="M12 14c0-3-2.2-5-5.5-5 0 3 2.2 5 5.5 5Z"/></svg>
+  </div>
+  <div class="hello" id="hello">Namaste</div>
+  <h1 id="title">Good morning, <span>Kisan</span></h1>
+  <p class="sub" id="sub">Weather, mandi prices and crop health in one place, with Pragati AI to answer your farming questions.</p>
+
+  <form class="composer glass refract" id="ask" autocomplete="off">
+    <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg>
+    <input id="q" type="text" aria-label="Ask Pragati AI" placeholder="Ask Pragati AI about crops, weather or prices…">
+    <button class="send" type="submit" disabled aria-label="Ask">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </form>
+
+  <nav class="chips" aria-label="Quick links">
+    <a class="chip glass" href="/#weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span data-i18n="weather">Weather</span></a>
+    <a class="chip glass" href="/#market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span data-i18n="market">Mandi prices</span></a>
+    <a class="chip glass" href="/#diagnose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="diagnose">Crop photo check</span></a>
+    <a class="chip glass" href="/#satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3Z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="satellite">Field health</span></a>
+  </nav>
+
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
+    <button type="button" data-lang="mr" aria-pressed="false">मराठी</button>
+  </div>
+</main>
+
+<p class="hint">click empty space to scatter</p>
+
+<script>
+  // Background: owls by default (change to 'rabbits', 'moths', etc.)
+  window.GLYPH_BG = { animal: 'owls', opacity: 1, tweaks: { density: 1.1 } };
+</script>
+<script src="glyph-bg.js"></script>
+<script>
+(function () {
+  'use strict';
+  // ---------- text (EN / HI / MR) ----------
+  var TXT = {
+    en: { hello: 'Namaste', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Working late',
+          name: 'Kisan', sub: 'Weather, mandi prices and crop health in one place, with Pragati AI to answer your farming questions.',
+          ph: 'Ask Pragati AI about crops, weather or prices…', weather: 'Weather', market: 'Mandi prices', diagnose: 'Crop photo check', satellite: 'Field health' },
+    hi: { hello: 'नमस्ते', morning: 'सुप्रभात', afternoon: 'शुभ दोपहर', evening: 'शुभ संध्या', night: 'देर रात तक काम',
+          name: 'किसान', sub: 'मौसम, मंडी भाव और फसल की सेहत एक ही जगह, और खेती के हर सवाल के लिए प्रगति AI।',
+          ph: 'प्रगति AI से फसल, मौसम या भाव के बारे में पूछें…', weather: 'मौसम', market: 'मंडी भाव', diagnose: 'फसल फोटो जांच', satellite: 'खेत की सेहत' },
+    mr: { hello: 'नमस्कार', morning: 'सुप्रभात', afternoon: 'शुभ दुपार', evening: 'शुभ संध्याकाळ', night: 'उशिरापर्यंत काम',
+          name: 'शेतकरी', sub: 'हवामान, बाजारभाव आणि पिकाचे आरोग्य एकाच ठिकाणी, आणि शेतीच्या प्रश्नांसाठी प्रगती AI.',
+          ph: 'प्रगती AI ला पिके, हवामान किंवा भावाबद्दल विचारा…', weather: 'हवामान', market: 'बाजारभाव', diagnose: 'पीक फोटो तपासणी', satellite: 'शेत आरोग्य' }
+  };
+  var lang = 'en';
+  try { lang = localStorage.getItem('gramsutra:welcome-lang') || 'en'; } catch (e) {}
+  if (!TXT[lang]) lang = 'en';
+
+  var title = document.getElementById('title'), hello = document.getElementById('hello'),
+      sub = document.getElementById('sub'), q = document.getElementById('q');
+
+  function greet() {
+    var t = TXT[lang], h = new Date().getHours();
+    var g = h >= 5 && h < 12 ? t.morning : h < 17 && h >= 12 ? t.afternoon : h < 22 && h >= 17 ? t.evening : t.night;
+    title.innerHTML = '';
+    title.appendChild(document.createTextNode(g + ', '));
+    var s = document.createElement('span'); s.textContent = t.name; title.appendChild(s);
+  }
+  function applyLang() {
+    var t = TXT[lang];
+    document.documentElement.lang = lang;
+    hello.textContent = t.hello; sub.textContent = t.sub; q.placeholder = t.ph;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t[el.dataset.i18n]; });
+    document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+    greet();
+  }
+  document.querySelectorAll('[data-lang]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      lang = b.dataset.lang; try { localStorage.setItem('gramsutra:welcome-lang', lang); } catch (e) {}
+      applyLang();
+    });
+  });
+  applyLang();
+  setInterval(greet, 60000);
+
+  // ---------- ask box ----------
+  var form = document.getElementById('ask'), send = form.querySelector('.send');
+  q.addEventListener('input', function () { send.disabled = !q.value.trim(); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = q.value.trim(); if (!text) return;
+    try { sessionStorage.setItem('pragati:prefill', text); } catch (err) {}
+    // Your app can read ?ask= (or sessionStorage 'pragati:prefill') and send it to Pragati AI.
+    location.href = '/?ask=' + encodeURIComponent(text) + '#home';
+  });
+  if (window.matchMedia && matchMedia('(pointer:fine)').matches) q.focus({ preventScroll: true });
+
+  // ---------- animal switcher ----------
+  var COLORS = { moths: 'rgb(232,162,124)', rabbits: 'rgb(248,199,181)', turtles: 'rgb(109,176,138)', squid: 'rgb(232,106,160)',
+                 owls: 'rgb(217,195,160)', flyingfish: 'rgb(133,227,221)', eagles: 'rgb(230,233,242)' };
+  var bar = document.querySelector('.choices'), thumb = bar.querySelector('.thumb'), buttons = [];
+  if (!window.GlyphBG) { bar.remove(); return; }
+  GlyphBG.list.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.key = s.key;
+    var d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--c', COLORS[s.key]);
+    b.appendChild(d); b.appendChild(document.createTextNode(s.label));
+    b.addEventListener('click', function () { select(s.key, true); });
+    bar.appendChild(b); buttons.push(b);
+  });
+  function place() {
+    var b = bar.querySelector('[aria-checked=true]'); if (!b) return;
+    thumb.style.translate = b.offsetLeft + 'px ' + b.offsetTop + 'px';
+    thumb.style.width = b.offsetWidth + 'px'; thumb.style.height = b.offsetHeight + 'px';
+  }
+  function select(key, focus) {
+    buttons.forEach(function (b) {
+      var on = b.dataset.key === key;
+      b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus({ preventScroll: true });
+    });
+    if (GlyphBG.animal !== key) GlyphBG.setAnimal(key);
+    place();
+  }
+  bar.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    var i = buttons.findIndex(function (b) { return b.getAttribute('aria-checked') === 'true'; });
+    i = (i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    select(buttons[i].dataset.key, true);
+  });
+  select(GlyphBG.animal || 'owls', false);
+  window.addEventListener('resize', place);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+})();
+</script>
+</body>
+</html>
