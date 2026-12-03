@@ -610,7 +610,7 @@ html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,12
 <div id="gsVoiceStatus" role="status" aria-live="polite"></div><div class="voice-settings"><button type="button" class="btn" id="gsVoiceSettingsToggle">Voice settings</button><label for="gsVoiceLang">Voice language</label><select id="gsVoiceLang"></select><label for="gsVoiceChoice">AI voice</label><select id="gsVoiceChoice"></select><button type="button" class="btn" id="gsVoicePreview">Preview voice</button></div>
 <nav role="tablist" id="nav"></nav>
 <main>
-<div class="topbar"><div class="brand"><span class="gs-mark"><img src="/icon-512.png" alt="" width="38" height="38" decoding="async" fetchpriority="high"></span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-location">📍 <span id="top-village">Set your village</span></div><div class="top-weather">🌤️ <b>--°C</b><small>Live weather not loaded</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
+<div class="topbar"><div class="brand"><span class="gs-mark"><img src="/icon-512.png" alt="" width="38" height="38" decoding="async" fetchpriority="high"></span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-weather">🌤️ <b>--°C</b><small>Live weather not loaded</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
 
 <section id="home">
   <div class="greet" id="greet"></div>
@@ -908,7 +908,7 @@ function renderBiz(){
 }
 ['u','p','cm','cl','ct'].forEach(i=>$(i).oninput=renderBiz);
 
-const MODS=[['weather',CLOUD(32),'Weather assistant','Forecast in simple words'],['crop','🍅','Crop helper','Symptoms to causes'],['sat','🛰️','Satellite map','Observed vs AI view'],['gis','🗺️','Village map','Plots, water, services'],['biz','🧮','Business planner','Profit and break-even'],['market','💰','Fair-price finder','Best buyer in hand'],['coop','🤝','Cooperative help','Group selling and FAQ'],['robot','🚜','Robot route demo','Path around flooded spots'],['home','✅','Action plan','Your tasks for today'],['ask','✳','Pragati AI','Your farming companion'],['community',ICON.community(40),'Community','Find farmers, chat and call']];
+const MODS=[['weather',CLOUD(32),'Weather assistant','Forecast in simple words'],['crop','🍅','Crop helper','Symptoms to causes'],['sat','🛰️','Satellite map','Observed vs AI view'],['gis','🗺️','Village map','Plots, water, services'],['biz','🧮','Business planner','Profit and break-even'],['market','💰','Fair-price finder','Best buyer in hand'],['coop','🤝','Cooperative help','Group selling and FAQ'],['robot','🚜','Robot route demo','Path around flooded spots'],['home','✅','Action plan','Your tasks for today'],['ask','✳','Pragati AI','Your farming companion'],['community',ICON.community(40),'Community','Find farmers, chat and call'],['cropai','📷','AI crop photo check','Upload a leaf or crop photo'],['fieldhealth','🛰️','Live satellite health','Draw your field and check NDVI'],['irrigation','💧','Smart irrigation','Soil moisture + rain guidance'],['farmcalendar','🗓️','Farm calendar','Offline task reminders'],['marketplace','🛒','Farmer marketplace','Sell produce, rent equipment'],['schemes','🏛️','Schemes & services','Official farmer portals']];
 $('modgrid').innerHTML=MODS.map(m=>`<button class="mod" data-go="${m[0]}"><span>${m[1]}</span><b>${m[2]}</b><small>${m[3]}</small></button>`).join('');
 document.body.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){show(g.dataset.go);scrollTo(0,0);render()}});
 ['weather','crop','market','biz','sat','gis','coop','robot'].forEach(id=>{const b=document.createElement('button');b.className='back';b.textContent='← All features';b.dataset.go='hub';$(id).prepend(b)});
@@ -1120,7 +1120,7 @@ const QA=[['weather',ICON.weather(40),'Weather'],['crop',ICON.crop(40),'Crop doc
 $('quick').innerHTML=QA.map(q=>`<button data-go="${q[0]}"><span>${q[1]}</span>${q[2]}</button>`).join('');
 function renderHome2(){
  const feed=$('feed').value=='1',rain=+$('rain').value,stage=$('stage').value,b=best(),hot=feed&&rain>=70;
- $('map-village').textContent=(PROF.village||'Your village')+' · Field health'; $('top-village').textContent=PROF.village||'Set your village';
+ $('map-village').textContent=(PROF.village||'Your village')+' · Field health';
  const insight=!feed?'Live forecast not loaded. Choose Weather and request a local forecast.':window.GS_LIVE_WEATHER?(hot?'The live forecast indicates elevated rain probability. Inspect drainage and verify crop conditions in the field.':'Live weather is loaded. Check soil moisture and crop condition before scheduling work.'):(hot&&stage==='mature'?'Demo only: high rain input plus the selected example crop stage activates the harvest scenario.':hot?'Demo only: high rain input activates the drainage scenario.':'Use the live weather and your own crop records for farm-specific guidance.');
  $('insight-text').textContent=insight;
  const live=window.GS_LIVE_WEATHER, moisture=Number($('irMoisture')?.value);
