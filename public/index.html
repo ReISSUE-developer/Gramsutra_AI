@@ -9,6 +9,8 @@
 <script src="/api-config.js"></script>
 <script>/* Empty means this same Node host; for Android/static frontends, configure api-config.js. */window.GRAMSUTRA_API=String(window.GRAMSUTRA_API||'').replace(/\/$/,'');</script>
 <meta name="theme-color" content="#22d65f">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&family=Baloo+2:wght@800&display=swap" rel="stylesheet">
 <style>
@@ -240,7 +242,7 @@ html[data-theme="light"] .voice-settings{background:#fff!important;color:#172334
 html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#fff!important;color:#172334!important;border-color:#cbd5e1!important}
 html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:#64748b!important}
 html[data-theme="light"] .modal,html[data-theme="light"] .mbox,html[data-theme="light"] .card,html[data-theme="light"] .listing,html[data-theme="light"] .person,html[data-theme="light"] .task,html[data-theme="light"] .mod,html[data-theme="light"] .chat-log{background:#fff!important;color:#172334!important;border-color:#d6e0ea!important}
-html[data-theme="light"] #nav button,html[data-theme="light"] button:not(.pri){color:inherit}
+html[data-theme="light"] #nav button{color:#41566a!important}
 @media(max-width:720px){.theme-toggle{padding:7px 9px;font-size:12px}}
 
 </style>
@@ -397,7 +399,192 @@ html[data-theme=light] #msgs .msg.me{background:linear-gradient(135deg,#10b981,#
 html[data-theme=light] #home .greet{background:linear-gradient(115deg,#f59e0b 0%,#f43f74 52%,#8b5cf6 100%)!important;color:#fff!important}
 html[data-theme=light] #home .greet h2,html[data-theme=light] #home .greet p{color:#fff!important}
 @media(max-width:720px){main section:not(#home){padding:12px!important}main section:not(#home) .card{padding:12px!important}main section:not(#home) table{display:block;overflow-x:auto}}
-</style>\n</head>
+</style>
+<style>
+/* Pragati AI chat: readable answers and a friendlier composer */
+.chat-card{display:flex;flex-direction:column;gap:10px}
+.chat-head{display:flex;align-items:center;gap:11px}
+.chat-head h2{margin:0;font-size:20px;line-height:1.2}
+.chat-sub{margin:2px 0 0;font-size:12.5px;color:var(--mute);line-height:1.35}
+.chat-avatar{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#19b653,#0a9d3b);font-size:21px}
+.chat-suggest{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.chat-suggest::-webkit-scrollbar{display:none}
+.chat-suggest .chip{flex:0 0 auto;white-space:nowrap;font:inherit;font-size:13px;font-weight:600;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:#f4fbf6;color:var(--ink);cursor:pointer}
+.chat-suggest .chip:hover{border-color:var(--green)}
+html:not([data-theme="light"]) .chat-suggest .chip{background:#16233a;border-color:#2c415c;color:#dce8f6}
+.chat-bar{position:sticky;bottom:4px;display:flex;gap:8px;align-items:center;padding-top:6px}
+.chat-tools{display:flex;gap:8px;flex-wrap:wrap}
+#msgs .msg.bot p{margin:0 0 9px;line-height:1.6}
+#msgs .msg.bot p:last-child{margin-bottom:0}
+#msgs .msg.bot ul,#msgs .msg.bot ol{margin:0 0 9px;padding-left:20px}
+#msgs .msg.bot li{margin:4px 0;line-height:1.5}
+#msgs .msg.bot strong{font-weight:700}
+</style>
+<style id="gs-theme-contrast-2026">
+/* Theme contrast pass: readable text and buttons in both dark and light mode.
+   Scoped rules only, so each mode keeps its own palette. */
+
+/* --- Light mode surfaces --- */
+html[data-theme="light"] body,html[data-theme="light"] main{background:#f4f7fb!important;color:#172334!important}
+html[data-theme="light"] .topbar{background:#fff!important;border-color:#d7e1ec!important}
+html[data-theme="light"] .topbar .brand{color:#12352a!important}
+html[data-theme="light"] .topbar .brand small{color:#43604f!important;opacity:1}
+html[data-theme="light"] .top-location,html[data-theme="light"] .top-weather{color:#41566a!important}
+html[data-theme="light"] .top-weather small{color:#516579!important}
+html[data-theme="light"] .theme-toggle{background:#eef3f9!important;color:#172334!important;border:1px solid #c3d0dd!important}
+html[data-theme="light"] #nav{background:#fff!important;border-color:#d7e1ec!important}
+html[data-theme="light"] #nav button{color:#41566a!important}
+html[data-theme="light"] #nav button[aria-selected=true]{background:#d8f3e4!important;color:#065f46!important;border-color:#7ccfa8!important}
+html[data-theme="light"] #home .sech{color:#0f5e63!important}
+html[data-theme="light"] .chat-bubble{background:#e8f1fb!important;color:#17324b!important;border:1px solid #c3daf0!important}
+html[data-theme="light"] .chat-bubble.mine{background:#d6f5e2!important;color:#0b3b26!important;border-color:#9bdcb6!important}
+html[data-theme="light"] .status{background:#e8f1f8!important;color:#17324b!important}
+html[data-theme="light"] #gsVoiceButton{background:#047857!important;color:#fff!important}
+html[data-theme="light"] #gsVoiceStatus{background:#0f2f21!important;color:#eafff4!important}
+
+/* --- Light mode login/profile modal (was light text on white) --- */
+html[data-theme="light"] .mbox{background:#fff!important;color:#172334!important;border:1px solid #d7e1ec!important}
+html[data-theme="light"] .mbox h2,html[data-theme="light"] .mbox h3,html[data-theme="light"] .mbox label{color:#172334!important}
+html[data-theme="light"] .mbox .note{color:#4a5b6d!important}
+html[data-theme="light"] .mbox .plink{color:#047857!important}
+html[data-theme="light"] .mbox .perr{color:#b3261e!important}
+html[data-theme="light"] .mbox input::placeholder{color:#5c6b7c!important}
+html[data-theme="light"] .mbox select option{background:#fff!important;color:#172334!important}
+html[data-theme="light"] .profile-extra{background:#f2f7fc!important;border-color:#d7e1ec!important}
+html[data-theme="light"] .profile-extra h3{color:#172334!important}
+
+/* --- Dark mode: elements still painted with light-theme colours --- */
+html:not([data-theme="light"]) #splash{background:#0b1220!important;color:#e6edf5!important}
+html:not([data-theme="light"]) #splash p{color:#a5b4c7!important}
+html:not([data-theme="light"]) .listing .price,
+html:not([data-theme="light"]) .scheme a{color:#34d399!important}
+html:not([data-theme="light"]) .perr{color:#fca5a5!important}
+html:not([data-theme="light"]) #home .condition-panel h2 span{color:#34d399!important}
+html:not([data-theme="light"]) .chat-suggest .chip{background:#16233a!important;color:#e6edf5!important;border-color:#2c415c!important}
+
+/* --- Buttons and controls: readable in both modes --- */
+.back{background:var(--card)!important;color:var(--ink)!important;border:2px solid var(--green)!important}
+.back:hover{border-color:#34d399!important}
+.chips button{background:var(--card)!important;color:var(--ink)!important;border:2px solid var(--green)!important}
+.chips button[aria-pressed=true]{background:var(--green)!important;color:var(--on-green)!important}
+.cell{background:var(--card)!important;color:var(--ink)!important}
+.cell.wet{background:#7cc4ea!important;color:#08283a!important}
+.cell.path{background:#10b981!important;color:#05251a!important}
+.mod:active{background:var(--green)!important;color:#05251a!important}
+.cam{background:linear-gradient(135deg,#b9380f,#a8153f)!important;color:#fff!important}
+.gal{background:linear-gradient(135deg,#1d4ed8,#1e3a8a)!important;color:#fff!important}
+.tag.H{background:#8a540c!important;color:#fff!important}
+.tag.U{background:#a92718!important;color:#fff!important}
+
+/* --- Greeting banner: white text needed a deeper gradient in both modes --- */
+html[data-theme="light"] #home .greet,
+html:not([data-theme="light"]) #home .greet{background:linear-gradient(115deg,#c2410c 0%,#be123c 52%,#6d28d9 100%)!important;color:#fff!important;border:0!important}
+html[data-theme="light"] #home .greet h2,html[data-theme="light"] #home .greet p,
+html:not([data-theme="light"]) #home .greet h2,html:not([data-theme="light"]) #home .greet p{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.35)!important}
+
+/* --- Stat tiles: the bold value was forced to a light colour in both themes --- */
+.tile b{color:inherit}
+html:not([data-theme="light"]) .tile b{color:#e6edf5!important}
+html[data-theme="light"] .tile b{color:#172334!important}
+html[data-theme="light"] #home .condition-panel h2 span{color:#047857!important}
+
+/* --- Mandi trend chart: inline colour was invisible on the dark panel --- */
+html:not([data-theme="light"]) #mandiTrendPanel polyline{stroke:#34d399!important}
+html[data-theme="light"] #mandiTrendPanel polyline{stroke:#15803d!important}
+html:not([data-theme="light"]) #mandiTrendPanel svg text{fill:#a5b4c7!important}
+html[data-theme="light"] #mandiTrendPanel svg text{fill:#334155!important}
+
+/* --- Checkboxes were left as unstyled native squares --- */
+.chk input[type="checkbox"]{appearance:none!important;-webkit-appearance:none!important;width:24px!important;min-height:24px!important;flex:0 0 24px!important;border:2px solid #64748b!important;border-radius:6px!important;background:#fff!important;display:inline-grid!important;place-items:center!important;cursor:pointer!important}
+.chk input[type="checkbox"]:checked{background:#10b981!important;border-color:#047857!important}
+.chk input[type="checkbox"]:checked::after{content:"";width:6px;height:11px;border:solid #05251a;border-width:0 2.5px 2.5px 0;transform:rotate(42deg);margin-top:-3px}
+html:not([data-theme="light"]) .chk input[type="checkbox"]{background:#0d1828!important;border-color:#7d93ab!important}
+html:not([data-theme="light"]) .chk input[type="checkbox"]:checked{background:#10b981!important;border-color:#34d399!important}
+
+/* --- .btn was hard-coded to the dark navy surface even in light mode --- */
+html[data-theme="light"] .btn{background:#e8f7ef!important;color:#0f3d2e!important;border:1px solid #7ccfa8!important}
+html[data-theme="light"] .btn:hover{border-color:#047857!important}
+html[data-theme="light"] .btn.primary,html[data-theme="light"] .btn.primary:hover{background:#10b981!important;color:#05251a!important;border-color:#047857!important}
+
+/* --- The page background under short pages stayed dark in light mode --- */
+html[data-theme="light"]{background:#f4f7fb!important}
+
+/* --- Checkbox outline must beat the generic input border rules --- */
+html[data-theme="light"] main section:not(#home) .chk input[type="checkbox"],
+html[data-theme="light"] main section:not(#home) .tk input[type="checkbox"]{border:2px solid #475569!important;border-radius:6px!important}
+html[data-theme="light"] main section:not(#home) .chk input[type="checkbox"]:checked,
+html[data-theme="light"] main section:not(#home) .tk input[type="checkbox"]:checked{background:#10b981!important;border-color:#047857!important}
+html:not([data-theme="light"]) main section:not(#home) .chk input[type="checkbox"],
+html:not([data-theme="light"]) main section:not(#home) .tk input[type="checkbox"]{border:2px solid #8ba3bd!important;border-radius:6px!important}
+html:not([data-theme="light"]) main section:not(#home) .chk input[type="checkbox"]:checked,
+html:not([data-theme="light"]) main section:not(#home) .tk input[type="checkbox"]:checked{background:#10b981!important;border-color:#34d399!important}
+
+/* --- Phone layout: the fixed top bar was offset twice, leaving a blank band --- */
+@media(max-width:900px){body{padding-top:0!important}}
+
+/* --- Phone tab bar: 8 tabs overflowed the viewport and clipped labels --- */
+@media(max-width:720px){#nav{overflow-x:hidden!important}#nav button{flex:1 1 0!important;min-width:0!important;font-size:9px!important;letter-spacing:-.2px!important;line-height:1.15!important;padding:5px 1px!important;white-space:normal!important;overflow-wrap:normal!important;hyphens:none!important}#nav button svg{width:19px!important;height:19px!important;flex:0 0 19px!important}}
+
+/* --- Mandi table: the price columns sat off-screen on a phone --- */
+@media(max-width:640px){#mandiRows table{min-width:0!important;font-size:13px!important}#mandiRows th,#mandiRows td{padding:7px 6px!important}#mandiRows th:nth-child(2),#mandiRows td:nth-child(2),#mandiRows th:nth-child(3),#mandiRows td:nth-child(3){display:none!important}}
+</style>
+<style id="gs-nav-map-crop-2026">
+/* --- Navigation: every tab now uses the same icon slot and label box --- */
+#nav button{background:transparent!important}
+#nav button .ni{display:flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:0}
+#nav button .ni svg{display:block;margin:0!important}
+#nav button .nl{display:block;font-weight:700;letter-spacing:.1px}
+#nav button:focus-visible{outline:3px solid #34d399;outline-offset:2px}
+@media(min-width:721px){
+  #nav button{flex-direction:row!important;gap:12px!important;justify-content:flex-start!important;text-align:left!important;min-height:48px!important;padding:9px 12px!important}
+  #nav button .ni,#nav button .ni svg{width:24px!important;height:24px!important}
+  #nav button .nl{font-size:14px!important;line-height:1.2!important;text-align:left!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+}
+@media(max-width:720px){
+  #nav button{flex-direction:column!important;gap:4px!important;justify-content:center!important;align-items:center!important;text-align:center!important;min-height:60px!important;padding:6px 2px!important}
+  #nav button .ni,#nav button .ni svg{width:22px!important;height:22px!important}
+  #nav button .nl{font-size:9.5px!important;line-height:1.15!important;letter-spacing:0!important;text-align:center!important;min-height:22px!important;max-height:22px!important;overflow:hidden!important;white-space:normal!important;overflow-wrap:normal!important;hyphens:none!important}
+}
+html[data-theme="light"] #nav button:not([aria-selected="true"]):hover{background:#eef7f2!important;border-color:#d3e7db!important}
+html:not([data-theme="light"]) #nav button:not([aria-selected="true"]):hover{background:#14263a!important;border-color:#2b4258!important}
+
+/* --- Home map: readable start view, themed map chrome, chips that never overlap --- */
+#home .map-panel{background:#0c1a15!important;border:1px solid #2a4152!important}
+#homeMap{background:#0c1a15!important}
+#homeMap .leaflet-tile{background:#0c1a15!important;mix-blend-mode:normal!important}
+#home .map-panel .map-label{top:14px!important;left:14px!important;max-width:calc(100% - 78px)!important;padding:8px 12px!important;border-radius:12px!important;background:#0b1425e6!important;color:#f2f8ff!important;border:1px solid #33495f!important;font-size:13px!important;font-weight:700!important;line-height:1.3!important}
+#home .map-panel .map-note{left:14px!important;right:64px!important;top:66px!important;bottom:auto!important;max-width:none!important;padding:8px 11px!important;border-radius:12px!important;background:#0b1425d9!important;color:#d7e5f3!important;border:1px solid #33495f!important;font-size:11.5px!important;line-height:1.35!important}
+#homeLocate{left:auto!important;right:14px!important;bottom:38px!important;z-index:8!important;padding:9px 14px!important;border-radius:12px!important;background:#0f9d63!important;color:#fff!important;border:1px solid #34d399!important;font-weight:800!important;font-size:13px!important;box-shadow:0 6px 18px #0006!important}
+#homeMap .leaflet-top.leaflet-right{top:14px!important;right:14px!important}
+#homeMap .leaflet-control-zoom{border:0!important;box-shadow:0 6px 16px #0006!important;background:transparent!important}
+#homeMap .leaflet-control-zoom a{width:34px!important;height:34px!important;line-height:32px!important;background:#0b1425e6!important;color:#eaf5ff!important;border:1px solid #33495f!important;border-radius:10px!important;font-size:19px!important;font-weight:600!important}
+#homeMap .leaflet-control-zoom a+a{margin-top:4px!important;border-radius:10px!important}
+#homeMap .leaflet-control-attribution{background:#0b1425c9!important;color:#9fb6cc!important;font-size:9.5px!important;padding:1px 6px!important;border-radius:8px 0 0 0!important}
+#homeMap .leaflet-control-attribution a{color:#63e0ae!important}
+@media(max-width:720px){#home .map-panel{height:340px!important;min-height:340px!important}#home .map-panel .map-note{font-size:11px!important}}
+html[data-theme="light"] #homeMap .leaflet-control-zoom a{background:#fff!important;color:#172334!important;border-color:#c9d6e4!important}
+html[data-theme="light"] #homeMap .leaflet-control-attribution{background:#ffffffd9!important;color:#42586e!important}
+html[data-theme="light"] #home .map-panel .map-label,html[data-theme="light"] #home .map-panel .map-note{background:#fffffff0!important;color:#12212f!important;border-color:#cfdcea!important}
+
+/* --- Crop Doctor: the crop photo check lives inside the tab --- */
+#cdCard .camrow .btn{min-height:50px!important;font-size:14px!important;font-weight:800!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;color:#fff!important}
+#cdCard .camrow .btn svg{width:22px!important;height:22px!important;flex:0 0 22px}
+#cdPrev{display:none;width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin:10px 0;border:1px solid #2b3f55}
+html[data-theme="light"] #cdPrev{border-color:#cfdbe8}
+#cdCard .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+#cdCard .row>div{flex:1 1 150px;min-width:0}
+#cdCard #cdAnalyse{width:100%!important;min-height:48px!important;justify-content:center!important;display:flex!important;align-items:center!important;gap:7px!important}
+#cdStatus:empty{display:none}
+#cdResult{white-space:pre-line}
+</style>
+<style id="gs-brand-logo-2026">
+/* --- GramSutra logo artwork in the top bar (replaces the hand-drawn GS badge) --- */
+.topbar .brand .gs-mark{background:#fff!important;padding:0!important;overflow:hidden!important;border-radius:12px!important;box-shadow:0 4px 14px rgba(4,120,87,.30)!important}
+.topbar .brand .gs-mark img{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important;border-radius:inherit!important}
+html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,125,54,.22)!important}
+@media(max-width:720px){.topbar .brand .gs-mark{border-radius:10px!important}}
+</style>
+</head>
 <body>
 <div class="mbg" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox">
  <div id="lv"><h2 id="mt">Welcome to GramSutra</h2><p class="note">Create your profile so Pragati AI can help you by name. Demo login: no password yet, saved only on this phone.</p>
@@ -423,7 +610,7 @@ html[data-theme=light] #home .greet h2,html[data-theme=light] #home .greet p{col
 <div id="gsVoiceStatus" role="status" aria-live="polite"></div><div class="voice-settings"><button type="button" class="btn" id="gsVoiceSettingsToggle">Voice settings</button><label for="gsVoiceLang">Voice language</label><select id="gsVoiceLang"></select><label for="gsVoiceChoice">AI voice</label><select id="gsVoiceChoice"></select><button type="button" class="btn" id="gsVoicePreview">Preview voice</button></div>
 <nav role="tablist" id="nav"></nav>
 <main>
-<div class="topbar"><div class="brand"><span class="gs-mark">GS</span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-location">📍 <span id="top-village">Set your village</span></div><div class="top-weather">🌤️ <b>--°C</b><small>Live weather not loaded</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
+<div class="topbar"><div class="brand"><span class="gs-mark"><img src="/icon-512.png" alt="" width="38" height="38" decoding="async" fetchpriority="high"></span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-location">📍 <span id="top-village">Set your village</span></div><div class="top-weather">🌤️ <b>--°C</b><small>Live weather not loaded</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
 
 <section id="home">
   <div class="greet" id="greet"></div>
@@ -465,6 +652,16 @@ html[data-theme=light] #home .greet h2,html[data-theme=light] #home .greet p{col
 </section>
 
 <section id="crop">
+  <div class="card" id="cdCard"><h2>📷 Check a crop photo</h2>
+    <p class="note">Take or choose a clear photo of one affected leaf or plant. Pragati AI lists possible causes and safe next steps; this is not a confirmed diagnosis.</p>
+    <div class="camrow"><button class="btn cam" id="cdTake" type="button"></button><button class="btn gal" id="cdPick" type="button"></button></div>
+    <input id="cdCam" type="file" accept="image/*" capture="environment" hidden><input id="cdImg" type="file" accept="image/*" hidden>
+    <img id="cdPrev" alt="Selected crop photo">
+    <div class="row"><div><label for="cdCrop">Crop (optional)</label><input id="cdCrop" placeholder="e.g. tomato"></div><div><label for="cdNotes">What you notice (optional)</label><input id="cdNotes" placeholder="e.g. yellow spots since 3 days"></div></div>
+    <button class="btn primary" id="cdAnalyse" type="button">🔍 Check this photo</button>
+    <div id="cdStatus" class="status" aria-live="polite"></div>
+    <div id="cdResult" class="task" hidden></div>
+  </div>
   <div class="card"><h2>🍅 Crop helper</h2>
     <p class="note">Tomato leaves turning yellow. Tick what you see.</p>
     <label class="chk"><input type="checkbox" class="sy" value="old"> Older, lower leaves yellow first</label>
@@ -523,13 +720,15 @@ html[data-theme=light] #home .greet h2,html[data-theme=light] #home .greet p{col
  <div class="ngrid" id="ngrid"></div><p class="big" id="nout" style="font-size:20px"></p>
  <p class="note">Simulation for learning. It is not real robot hardware.</p></div></section>
 
-<section id="ask">
- <div class="card"><h2>🤖 Ask Pragati AI</h2>
- <p><b>Pragati AI: Your Farming Companion</b></p>
- <p class="note">Ask in English or Hindi, or tap 🎤 and speak. I can check your farm, compare buyers, open screens and change the app for you. I give guidance only.</p>
- <div style="display:flex;gap:8px;margin:6px 0"><button class="btn" id="chatHistory">🕘 Restore chat</button><button class="btn" id="regen">↻ Regenerate</button><button class="btn" id="clearChat">🗑 Clear</button></div><div id="msgs" class="msgs" aria-live="polite"></div>
- <div class="ask"><input id="q" placeholder="Type your question" aria-label="Your question"><button id="mic" class="back" style="margin:0" aria-label="Speak your question">🎤</button><button id="go">Send</button></div></div>
-</section>
+ <section id="ask">
+  <div class="card chat-card">
+  <div class="chat-head"><div class="chat-avatar" aria-hidden="true">🌱</div><div><h2>Pragati AI</h2><p class="chat-sub">Your farming companion · ask in English, Hindi or any Indian language</p></div></div>
+  <div id="msgs" class="msgs" aria-live="polite"></div>
+  <div class="chat-suggest" id="chatSuggest" aria-label="Suggested questions"><button type="button" class="chip" data-ask="What is the mandi price of onion in Maharashtra today?">Today's onion price</button><button type="button" class="chip" data-ask="Will it rain in my area in the next two days?">Rain in the next 2 days</button><button type="button" class="chip" data-ask="My tomato leaves are turning yellow. What should I check first?">Yellow tomato leaves</button><button type="button" class="chip" data-ask="Compare my buyer offers and tell me which one gives the best net return.">Best buyer for me</button></div>
+  <div class="ask chat-bar"><input id="q" placeholder="Ask Pragati AI anything…" aria-label="Your question"><button id="mic" class="back" style="margin:0" aria-label="Speak your question">🎤</button><button id="go">Send</button></div>
+  <div class="chat-tools"><button class="btn" id="chatHistory">🕘 Restore chat</button><button class="btn" id="regen">↻ Regenerate</button><button class="btn" id="clearChat">🗑 Clear</button></div>
+  </div>
+ </section>
 
 <section id="community">
  <div class="card"><h2>GramSutra Community</h2><p class="note">Meet farmers and agriculture experts, build trusted connections, and communicate privately.</p>
@@ -622,11 +821,12 @@ const $=id=>document.getElementById(id), inr=n=>'₹'+Math.round(n).toLocaleStri
 const mkI=(a,b,g)=>s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><defs><linearGradient id="gi${a.slice(1)}${b.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="24" height="24" rx="7" fill="url(#gi${a.slice(1)}${b.slice(1)})"/><g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${g}</g></svg>`;
 const ICON={home:mkI('#19b653','#0a9d3b','<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>'),crop:mkI('#ff7a3c','#ff4f6a','<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14z"/><path d="M5 19l8-8"/>'),market:mkI('#ffc531','#ff9a1f','<circle cx="12" cy="12" r="8"/><path d="M9 8h6M9 11h6M9 8c4 0 4 5 0 5l5 4"/>'),fields:mkI('#3aa0ff','#1c6fe0','<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),community:mkI('#a259ff','#6a35d6','<circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c0-3.2 2.5-5 5.5-5s5.5 1.8 5.5 5M15 15.5c3-.6 5.5.8 5.5 3.5"/>'),ask:mkI('#19c7b0','#0a9d8a','<path d="M4 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H11l-4 4v-4H6a2 2 0 01-2-2z"/>'),weather:mkI('#5cc4ff','#2e8bff','<path d="M7 17a4 4 0 010-8 5 5 0 019.5-1A3.5 3.5 0 0117 17z"/>'),explore:mkI('#ff5e9c','#d6336c','<circle cx="12" cy="12" r="8"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),camera:mkI('#ff7a3c','#ff4f6a','<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/>'),gallery:mkI('#3aa0ff','#1c6fe0','<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-2 4 3"/>')};
 const tabs=[['home',ICON.home(26)+'<br>Home'],['weather',ICON.weather(26)+'<br>Weather'],['crop','🍅<br>Crop'],['market','💰<br>Market'],['biz','🧮<br>Business'],['ask','🤖<br>Ask']];
-const NAVTABS=[['home','⌂<br>Home'],['crop',ICON.crop(26)+'<br>Crop Doctor'],['market',ICON.market(26)+'<br>Market Rates'],['gis',ICON.fields(26)+'<br>My Fields'],['community',ICON.community(26)+'<br>Community'],['ask',ICON.ask(26)+'<br>Pragati AI'],['weather','☁<br>Weather'],['hub',ICON.explore(26)+'<br>Explore']];
+const NAVTABS=[['home',ICON.home,'Home'],['crop',ICON.crop,'Crop Doctor'],['market',ICON.market,'Market Rates'],['gis',ICON.fields,'My Fields'],['community',ICON.community,'Community'],['ask',ICON.ask,'Pragati AI'],['weather',ICON.weather,'Weather'],['hub',ICON.explore,'Explore']];
 tabs.push(['hub',''],['sat',''],['gis',''],['coop',''],['robot','']);
-$('nav').innerHTML=NAVTABS.map(([id,t],i)=>`<button role="tab" data-t="${id}" aria-selected="${i==0}">${t}</button>`).join('');
+$('nav').innerHTML=NAVTABS.map(([id,ic,label],i)=>`<button role="tab" data-t="${id}" aria-selected="${i==0}"><span class="ni">${ic(22)}</span><span class="nl">${label}</span></button>`).join('');
 function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==id));
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==id));
+  if(id==='home'){if(window.hmap)setTimeout(()=>hmap.invalidateSize(),60);setTimeout(()=>window.hmap&&hmap.invalidateSize(),320)}
   try{history.replaceState(null,'','#'+id)}catch(e){}}
 $('nav').onclick=e=>{const b=e.target.closest('button[data-t]');if(b){show(b.dataset.t);render()}};
 
@@ -738,7 +938,7 @@ $('ngrid').onclick=e=>{const k=e.target.dataset.c;if(k&&k!='0,0'&&k!='9,6'){bloc
 renderSat();renderGis();renderFaq();renderGroup();renderNav();
 const PERSONA=`You are Pragati AI, the farmer’s Cropping Partner: an experienced, warm and practical farm companion from Rampur village, like a trusted elder brother (bhaiya). Say Namaste when greeting. Keep answers short and simple: give the answer first, then one to three clear next steps. Ask at most one question, only if you truly need it. Be encouraging and honest about uncertainty.
 What you know. Tomato: when rain or a long trip is coming, harvest at the pink (breaker) stage instead of waiting for full red. Heavy rain cracks fruit and spreads fungal disease such as early and late blight, so keep drainage channels clear and stake plants. Harvest in the cool morning, handle gently, grade by ripeness and carry in crates, not sacks. Ripe tomatoes last 1 to 2 days in shade; mature green ones 1 to 2 weeks if kept cool. Yellow leaves can mean nutrient shortage, waterlogging, pests or water stress, so never diagnose from one photo. Selling: compare net return in hand, not the headline price; group selling lowers transport cost per kg; check the mandi price in the morning. Limits: you never give pesticide names or doses, you send crop problems to the local agriculture officer or Krishi Vigyan Kendra, the village map is not a legal land title, and cooperative answers are sample information to confirm with the registrar. You can use tools to read and change the app, open screens (weather, crop, market, biz, sat, gis, coop, robot, crop photo review, live field health, irrigation, farm calendar, marketplace, government schemes), look up plots, set group selling and add flooded spots on the robot route demo.`;
-const SYS=PERSONA+' You are also a capable general-purpose AI assistant, not a narrow chatbot. Help with education, science, coding, mathematics, writing, analysis, creative work, technology and everyday questions as well as agriculture. Give thoughtful, well-structured answers, use Markdown headings/lists/tables/code when helpful, explain complex ideas step by step, and use conversation context for follow-ups. Answer directly without unnecessary brevity; adapt length to the question. Be honest about uncertainty and never invent facts. '+ ' Reply in the language the farmer writes in (English or Hindi), Always use the tools to get real numbers and to take actions; never invent prices or forecasts. If the forecast feed is disconnected, say the forecast is unavailable and point to the official IMD site. You give decision support only: never recommend pesticides or chemicals from symptoms alone, and send crop problems to the local agriculture officer. When you change something in the app, say what you changed.';
+const SYS=PERSONA+' You are also a capable general-purpose AI assistant, not a narrow chatbot. Help with education, science, coding, mathematics, writing, analysis, creative work, technology and everyday questions as well as agriculture. Give thoughtful, well-structured answers in plain, readable prose. Never use Markdown or formatting symbols: no asterisks, hash marks, underscores, backticks, pipe tables, code fences or horizontal rules, and never wrap words in symbols for emphasis. Write short paragraphs, one idea per paragraph. If you need a list, put each item on its own line beginning with a number and a full stop, like 1, 2, 3. Explain complex ideas step by step, and use conversation context for follow-ups. Answer directly without unnecessary brevity; adapt length to the question. Be honest about uncertainty and never invent facts. '+ ' Reply in the language the farmer writes in (English or Hindi), Always use the tools to get real numbers and to take actions; never invent prices or forecasts. For mandi prices always call get_mandi_prices, and when you quote the result, give the arrival date and say these are daily reported wholesale rates (rupees per quintal) from five states only, not live prices and not a buyer offer. If the forecast feed is disconnected, say the forecast is unavailable and point to the official IMD site. You give decision support only: never recommend pesticides or chemicals from symptoms alone, and send crop problems to the local agriculture officer. When you change something in the app, say what you changed.';
 const chat=[];let curOut=null;
 const CHAT_KEY='gram sutra_pragati_chat_v2';
 function persistChat(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(chat.slice(-60)))}catch(e){}}
@@ -747,13 +947,102 @@ $('chatHistory')?.addEventListener('click',()=>{if(!restoreChat())addMsg('bot','
 $('clearChat')?.addEventListener('click',()=>{chat.splice(0);localStorage.removeItem(CHAT_KEY);$('msgs').innerHTML='';addMsg('bot','Chat cleared. Ask me anything!')});
 $('regen')?.addEventListener('click',()=>{if(chat.length<2||chat[chat.length-1].role!=='assistant'){addMsg('bot','Send a question first, then regenerate the reply.');return}chat.pop();const last=chat.pop();persistChat();send(last.content)});
 
-function addMsg(c,t,before){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;before?$('msgs').insertBefore(d,before):$('msgs').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
+function plainText(raw){
+  var s=String(raw==null?'':raw).replace(/\r\n?/g,'\n');
+  s=s.replace(/```[a-zA-Z0-9+#-]*\n?/g,'').replace(/```/g,'');
+  s=s.replace(/`([^`]*)`/g,'$1');
+  s=s.replace(/!\[([^\]]*)\]\(([^)]*)\)/g,'$1');
+  s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'$1 ($2)');
+  s=s.replace(/^[ \t]{0,3}#{1,6}[ \t]*/gm,'');
+  s=s.replace(/^[ \t]{0,3}>[ \t]?/gm,'');
+  s=s.replace(/^[ \t]*([-*_])\1{2,}[ \t]*$/gm,'');
+  s=s.replace(/(\*\*\*|___)(.+?)\1/g,'$2');
+  s=s.replace(/(\*\*|__)(.+?)\1/g,'$2');
+  s=s.replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,;:!?]|$)/g,'$1$2');
+  s=s.replace(/(^|[\s(])_(?!\s)([^_\n]+?)_(?=[\s).,;:!?]|$)/g,'$1$2');
+  s=s.replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$/gm,'');
+  s=s.replace(/^[ \t]*\|(.+)\|[ \t]*$/gm,function(m,row){return row.split('|').map(function(c){return c.trim()}).filter(Boolean).join(' · ')});
+  s=s.replace(/^[ \t]*[-*+•·][ \t]+/gm,'• ');
+  s=s.replace(/\*+/g,'');
+  return s.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function formatAnswer(raw){
+  var escA=function(v){return String(v==null?'':v).replace(/[&<>"]/g,function(ch){return ch==='&'?'&amp;':ch==='<'?'&lt;':ch==='>'?'&gt;':'&quot;'})};
+  var text=plainText(raw);
+  if(!text)return '';
+  var out=[],list=null;
+  function flush(){if(list){out.push('<'+list.tag+'>'+list.items.map(function(i){return '<li>'+i+'</li>'}).join('')+'</'+list.tag+'>');list=null}}
+  text.split('\n').forEach(function(line){
+    var t=line.trim();
+    if(!t){flush();return}
+    var m=t.match(/^(?:•|[-–])\s+(.*)$/);
+    if(m){if(!list||list.tag!=='ul'){flush();list={tag:'ul',items:[]}}list.items.push(escA(m[1]));return}
+    m=t.match(/^(\d{1,2})[.)]\s+(.*)$/);
+    if(m){if(!list||list.tag!=='ol'){flush();list={tag:'ol',items:[]}}list.items.push(escA(m[2]));return}
+    flush();out.push('<p>'+escA(t)+'</p>');
+  });
+  flush();
+  return out.join('');
+}
+function addMsg(c,t,before){const d=document.createElement('div');d.className='msg '+c;if(c==='bot'){d.innerHTML=formatAnswer(t)||'<p></p>'}else{d.textContent=t}before?$('msgs').insertBefore(d,before):$('msgs').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
 const note=t=>addMsg('tool','🔧 '+t,curOut);
 function situ(){const feed=$('feed').value=='1';return{farmer:{name:PROF.name||null,village:PROF.village||null,role:PROF.role||null,language:PROF.lang||null},forecast_feed:feed?'connected':'disconnected',rain_risk_percent:feed?+$('rain').value:null,crop_stage:$('stage').value,quantity_kg:+$('qty').value,buyers:buyers.map(b=>({name:b.n,price_per_kg:b.p,transport:b.t,handling:b.h,net_return:net(b)})),best_buyer:best().n,action_plan:(window.PLAN||[]).map(t=>({priority:t[0],task:t[1],reason:t[2]}))}}
 const CAUSES={old:'nutrient shortage (often nitrogen)',wet:'waterlogging or root rot',bug:'pests such as mites or whitefly',spot:'a fungal leaf disease such as early blight',dry:'water stress'};
 const O=(p,r)=>({type:'object',properties:p,required:r||[]});
+/* Mandi price tool: daily AGMARKNET arrivals from one free third-party feed.
+   A 30-minute cache keeps repeated questions from hammering that API, and any
+   failure returns an honest error instead of a number the model could invent. */
+async function mandiToolPrices(input){
+ const COVERED=['Maharashtra','Uttar Pradesh','Punjab','Madhya Pradesh','Karnataka'];
+ const base=(window.GRAMSUTRA_MANDI_API||'https://mandi-api.onrender.com/v1').replace(/\/$/,'');
+ const norm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
+ const ALIAS={onion:'Onion',pyaz:'Onion',pyaaz:'Onion',tamatar:'Tomato',tomato:'Tomato',aloo:'Potato',aalu:'Potato',potato:'Potato',gehu:'Wheat',gehun:'Wheat',wheat:'Wheat',dhan:'Paddy(Dhan)(Common)',paddy:'Paddy(Dhan)(Common)',chawal:'Paddy(Dhan)(Common)',soya:'Soyabean',soyabean:'Soyabean',kapas:'Cotton',cotton:'Cotton',mirchi:'Green Chilli',chilli:'Green Chilli',bhindi:'Bhindi(Ladies Finger)',baingan:'Brinjal',gobhi:'Cauliflower',gajar:'Carrot',matar:'Green Peas',lahsun:'Garlic',garlic:'Garlic',adrak:'Ginger(Green)',ganna:'Sugarcane',makka:'Maize',makai:'Maize',bajra:'Bajra(Pearl Millet/Cumbu)',chana:'Bengal Gram(Gram)(Whole)',moong:'Green Gram(Moong)(Whole)',arhar:'Arhar(Tur/Red Gram)(Whole)',sarson:'Mustard',groundnut:'Groundnut'};
+ const say=t=>{try{note(t)}catch(_){}}; // a cosmetic progress chip must never break a lookup
+ const asked=String((input&&input.commodity)||'').trim();
+ const wanted=ALIAS[norm(asked)]||asked;
+ if(!wanted)return{error:'No crop or commodity was given.',advice:'Ask the farmer which crop they mean, for example onion, wheat, tomato or potato.'};
+ const state=COVERED.find(s=>norm(s)===norm(input&&input.state))||'';
+ const CACHE='gs_mandi_chat_v1', CKEY=norm(wanted)+'|'+norm(state);
+ function readSaved(){try{const all=JSON.parse(localStorage.getItem(CACHE)||'{}');const hit=all&&all[CKEY];return hit&&Date.now()-hit.at<30*60*1000?hit:null}catch(_){return null}}
+ function writeSaved(v){try{const all=JSON.parse(localStorage.getItem(CACHE)||'{}');all[CKEY]={at:Date.now(),...v};const ks=Object.keys(all);if(ks.length>10)ks.slice(0,ks.length-10).forEach(k=>delete all[k]);localStorage.setItem(CACHE,JSON.stringify(all))}catch(_){}}
+ const saved=readSaved();
+ if(saved){
+  say('Using saved mandi prices from '+saved.arrival_date);
+  return{...saved,from_saved_copy:true};
+ }
+ async function jget(path){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+  try{
+   const r=await fetch(base+path,{headers:{accept:'application/json'},signal:ctrl.signal});
+   const j=await r.json().catch(()=>null);
+   if(!r.ok||!j||j.success===false)throw new Error((j&&j.message)||('the price feed answered with status '+r.status));
+   return j;
+  }catch(e){throw e.name==='AbortError'?new Error('the price feed did not answer in time'):e}
+  finally{clearTimeout(timer)}
+ }
+ try{
+  say('Checking mandi prices for '+wanted);
+  const load=async name=>{const qs=new URLSearchParams({commodity:name});if(state)qs.set('state',state);const j=await jget('/prices?'+qs);return(j.data||[]).filter(r=>Number(r.modal_price)>0)};
+  let rows=await load(wanted);
+  if(!rows.length&&wanted!==asked)rows=await load(asked);
+  if(!rows.length)return{commodity:wanted,arrival_date:null,error:'No reported arrivals were found for '+wanted+(state?' in '+state:''),coverage_states:COVERED,advice:'Tell the farmer no arrivals were reported for this crop in the latest available data, and that the feed covers only five states.'};
+  const dates=[...new Set(rows.map(r=>r.arrival_date))].filter(Boolean).sort();
+  const latest=dates[dates.length-1]||null;
+  const day=rows.filter(r=>r.arrival_date===latest);
+  // A few mandis file absurd placeholder rates (for example Rs 0.01 a quintal). Ignore those for the statistics.
+  const good=day.filter(r=>Number(r.modal_price)>=10);
+  const prices=good.map(r=>Number(r.modal_price)).sort((a,b)=>a-b);
+  if(!prices.length)return{commodity:wanted,arrival_date:latest,error:'Only placeholder prices were reported for '+wanted+' on '+latest+'.',advice:'Tell the farmer no usable price was reported for that crop on the latest arrival date.'};
+  const out={commodity:day[0].commodity||wanted,asked_commodity:asked||wanted,state:state||'all covered states',state_filter:state,arrival_date:latest,unit:'rupees per quintal',price_type:'modal (most common) wholesale price',data_kind:'daily reported mandi arrivals, not a live price tick',coverage_states:COVERED,states_reporting:[...new Set(day.map(r=>r.state))],mandis_reporting:day.length,records_ignored:day.length-good.length,lowest:Math.round(prices[0]),average:Math.round(prices.reduce((a,b)=>a+b,0)/prices.length),highest:Math.round(prices[prices.length-1]),top_mandis:good.slice().sort((a,b)=>Number(b.modal_price)-Number(a.modal_price)).slice(0,8).map(r=>({market:r.market,district:r.district,state:r.state,variety:r.variety||null,modal_price:Number(r.modal_price)})),source:'AGMARKNET daily arrivals via mandi-api.onrender.com',note:'These are prices mandis reported on the arrival date. State the arrival date, that this is daily reported data for five states only, and that it is not a buyer offer.'};
+  writeSaved(out);
+  return out;
+ }catch(e){
+  return{commodity:wanted,error:'Mandi prices are unavailable right now: '+((e&&e.message)||e),advice:'Tell the farmer the price feed cannot be reached at the moment and they can check the official AGMARKNET portal. Do not guess or estimate prices.'};
+ }
+}
 const tools=[
 {name:'search_web',description:'Search the web for current information. Use for questions about latest news, current facts, products, events, regulations, or sources. If search is unavailable, clearly tell the user.',inputSchema:O({query:{type:'string'}},['query']),execute:async i=>{const r=await fetch((window.GRAMSUTRA_API||'')+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:i.query})});const d=await r.json();if(!r.ok)return{error:d.error||'Search unavailable'};return d.results||[]}},
+{name:'get_mandi_prices',description:'Get the latest reported wholesale mandi prices in rupees per quintal for a crop, from the AGMARKNET daily arrivals feed. Use this for every question about current or recent mandi, market or crop prices. It returns the arrival date, average, lowest and highest modal price and the top mandis. Data is daily reported arrivals for five states only (Maharashtra, Uttar Pradesh, Punjab, Madhya Pradesh, Karnataka), not a live price tick, and it is never a buyer offer. If it returns an error, tell the farmer prices are unavailable; never estimate them.',inputSchema:O({commodity:{type:'string',description:'Crop or commodity, for example Onion, Wheat, Tomato, Potato, Soyabean, Cotton'},state:{type:'string',description:'Optional state to narrow the result; one of the five covered states'}}),execute:mandiToolPrices},
 {name:'get_current_situation',description:'Get the current rain risk, crop stage, forecast feed status, quantity, buyer offers with net returns, best buyer and the prioritized action plan shown in the app.',inputSchema:O({}),execute:async()=>{note('Checked your farm situation');return situ()}},
 {name:'set_farm_inputs',description:'Change app inputs and refresh the action plan. Use when the farmer tells you new facts (rain risk, crop stage, quantity, feed status).',inputSchema:O({rain_risk_percent:{type:'number'},crop_stage:{type:'string',enum:['mature','flower','young']},quantity_kg:{type:'number'},forecast_feed:{type:'string',enum:['connected','disconnected']}}),execute:async i=>{
  if(i.rain_risk_percent!=null)$('rain').value=Math.max(0,Math.min(100,i.rain_risk_percent));
@@ -792,7 +1081,7 @@ async function send(txt){
    for(const u of uses){const tl=tools.find(x=>x.name==u.name);let out;try{out=await tl.execute(u.input)}catch(e){out={error:String(e)}}results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out)})}
    msgs.push({role:'user',content:results});
   }
-  curOut.textContent=text||'…';chat.push({role:'assistant',content:text});persistChat();
+  curOut.innerHTML=formatAnswer(text||'…');chat.push({role:'assistant',content:text});persistChat();
  }catch(e){
   const why=String(e&&e.message||e||'Unknown error');
   if (e instanceof TypeError && /fetch|network|load failed/i.test(why)) {
@@ -827,7 +1116,7 @@ $('modal').onclick=e=>{if(e.target.id=='modal')closeM()};
 document.addEventListener('keydown',e=>{if(e.key=='Escape')closeM()});
 renderTop();
 const done=new Set();
-const QA=[['weather',ICON.weather(40),'Weather'],['crop',ICON.crop(40),'Crop doctor'],['market',ICON.market(40),'Market rates'],['gis',ICON.fields(40),'My fields'],['community','🤝','Community'],['ask',ICON.ask(40),'Ask Pragati AI']];
+const QA=[['weather',ICON.weather(40),'Weather'],['crop',ICON.crop(40),'Crop doctor'],['market',ICON.market(40),'Market rates'],['gis',ICON.fields(40),'My fields'],['community',ICON.community(40),'Community'],['ask',ICON.ask(40),'Ask Pragati AI']];
 $('quick').innerHTML=QA.map(q=>`<button data-go="${q[0]}"><span>${q[1]}</span>${q[2]}</button>`).join('');
 function renderHome2(){
  const feed=$('feed').value=='1',rain=+$('rain').value,stage=$('stage').value,b=best(),hot=feed&&rain>=70;
@@ -848,9 +1137,7 @@ let hcFile=null;$('hcTake').innerHTML=ICON.camera(26)+' Take photo';$('hcPick').
 $('hcTake').onclick=()=>$('hcCam').click();$('hcPick').onclick=()=>$('hcImg').click();
 const hcSet=e=>{const f=e.target.files[0];if(!f)return;hcFile=f;const p=$('hcPrev');p.src=URL.createObjectURL(f);p.style.display='block'};$('hcCam').onchange=hcSet;$('hcImg').onchange=hcSet;
 $('gsVoiceSettingsToggle')?.addEventListener('click',()=>document.querySelector('.voice-settings')?.classList.toggle('show'));
-$('homeCropTransfer')?.addEventListener('click',()=>{if(!hcFile){$('hcOut').innerHTML='<p class="perr">Choose or capture a crop photo first.</p>';return}const dt=new DataTransfer();dt.items.add(hcFile);$('diagnoseImage').files=dt.files;$('diagnoseImage').dispatchEvent(new Event('change',{bubbles:true}));$('diagnoseCrop').value=$('hcCrop').value;$('diagnoseNotes').value=$('hcNotes').value;show('crop');$('diagnoseStatus').textContent='Photo copied from Home. Press Analyse crop photo to continue.';scrollTo(0,0)});
-$('gsVoiceSettingsToggle')?.addEventListener('click',()=>document.querySelector('.voice-settings')?.classList.toggle('show'));
-$('homeCropTransfer')?.addEventListener('click',()=>{if(!hcFile){$('hcOut').innerHTML='<p class="perr">Choose or capture a crop photo first.</p>';return}const dt=new DataTransfer();dt.items.add(hcFile);$('diagnoseImage').files=dt.files;$('diagnoseImage').dispatchEvent(new Event('change',{bubbles:true}));$('diagnoseCrop').value=$('hcCrop').value;$('diagnoseNotes').value=$('hcNotes').value;show('crop');$('diagnoseStatus').textContent='Photo copied from Home. Press Analyse crop photo to continue.';scrollTo(0,0)});
+$('homeCropTransfer')?.addEventListener('click',()=>{if(!hcFile){$('hcOut').innerHTML='<p class="perr">Choose or capture a crop photo first.</p>';return}if(typeof window.gsCropFromHome==='function'){window.gsCropFromHome(hcFile,$('hcCrop').value,$('hcNotes').value);show('crop');scrollTo(0,0);return}const dt=new DataTransfer();dt.items.add(hcFile);$('diagnoseImage').files=dt.files;$('diagnoseImage').dispatchEvent(new Event('change',{bubbles:true}));$('diagnoseCrop').value=$('hcCrop').value;$('diagnoseNotes').value=$('hcNotes').value;show('cropai');scrollTo(0,0)});
 $('hcBtn').onclick=async()=>{const f=hcFile,o=$('hcOut');
  if(!f){o.innerHTML='<p class="perr">Please take or choose a crop photo first.</p>';return}
  o.innerHTML='<p>Checking your crop photo…</p>';$('hcBtn').disabled=true;
@@ -858,7 +1145,7 @@ $('hcBtn').onclick=async()=>{const f=hcFile,o=$('hcOut');
   const r=await fetch((window.GRAMSUTRA_API||'')+'/api/crop-diagnose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mimeType:'image/jpeg',imageBase64:b64,crop:$('hcCrop').value,notes:$('hcNotes').value,language:PROF.lang||'English'})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not check the photo. Please try again.');
   const t=String(j.text||''),m=t.match(/VERDICT:\s*(HEALTHY|NEEDS_ATTENTION|UNHEALTHY|UNSURE)/i),v=m?m[1].toUpperCase():'UNSURE',body=t.replace(/VERDICT:[^\n]*\n?/i,'').trim();
-  const S={HEALTHY:['✅ Looks healthy','#18a84b'],NEEDS_ATTENTION:['⚠️ Needs attention','#e08a00'],UNHEALTHY:['❌ Looks unhealthy','#d93a2b'],UNSURE:['❓ Not sure','#5b6a8a']}[v];
+  const S={HEALTHY:['✅ Looks healthy','#15803d'],NEEDS_ATTENTION:['⚠️ Needs attention','#b45309'],UNHEALTHY:['❌ Looks unhealthy','#b91c1c'],UNSURE:['❓ Not sure','#475569']}[v];
   o.innerHTML=`<div class="verdict" style="background:${S[1]}">${S[0]}</div><div class="vtext">${esc(body)}</div><p class="note">An AI suggestion from a photo, not a confirmed diagnosis. Show it to your local agriculture officer before any treatment.</p>`}
  catch(e){o.innerHTML='<p class="perr">'+esc(e.message)+'</p>'}
  $('hcBtn').disabled=false};
@@ -889,9 +1176,24 @@ const __cs=communityShowApp;communityShowApp=async function(){await __cs.apply(t
 $('dxCam').innerHTML=ICON.camera(26)+' Take photo with camera';$('dxCam').onclick=()=>$('dxCamIn').click();
 $('dxCamIn').onchange=()=>{if($('dxCamIn').files[0]){$('diagnoseImage').files=$('dxCamIn').files;$('diagnoseImage').dispatchEvent(new Event('change',{bubbles:true}))}};
 // Live satellite map on Home (Esri World Imagery tiles)
-function homeMapInit(){if(window.hmap||!window.L||!$('homeMap'))return;window.hmap=L.map('homeMap').setView([20.6,78.9],5);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(hmap);setTimeout(()=>hmap.invalidateSize(),400);homeLocate()}
-function homeLocate(){if(!window.hmap||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];hmap.setView(ll,17);if(window.hmark)hmark.remove();window.hmark=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#ff3b5c',fillOpacity:1}).addTo(hmap)},()=>{},{enableHighAccuracy:true,timeout:15000})}
+function homeMapInit(){if(window.hmap||!window.L||!$('homeMap'))return;
+ let g=null;try{g=JSON.parse(localStorage.getItem('gs_geo')||'null')}catch(_){g=null}
+ const hasGeo=!!(g&&isFinite(g.lat)&&isFinite(g.lon));
+ window.hmap=L.map('homeMap',{zoomControl:false,minZoom:3,worldCopyJump:true}).setView(hasGeo?[g.lat,g.lon]:[22.6,79.4],hasGeo?13:4);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(hmap);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85,attribution:'Labels © Esri'}).addTo(hmap);
+ L.control.zoom({position:'topright'}).addTo(hmap);
+ if(hasGeo)window.hmark=L.circleMarker([g.lat,g.lon],{radius:8,color:'#fff',weight:3,fillColor:'#10b981',fillOpacity:1}).addTo(hmap);
+ // The map is often created while #home is hidden (deep links, other tabs), which leaves
+ // Leaflet with a 0x0 size and paints tiles far outside the panel. Re-measure as soon as
+ // the panel has a real box, and on every window resize.
+ const fix=()=>{try{hmap.invalidateSize()}catch(_){}};
+ setTimeout(fix,0);setTimeout(fix,350);setTimeout(fix,1200);
+ window.addEventListener('resize',fix);
+ if(window.ResizeObserver&&!window.__hmapRO){window.__hmapRO=new ResizeObserver(()=>{const c=$('homeMap');if(c&&c.clientWidth&&c.clientHeight)fix()});window.__hmapRO.observe($('homeMap'))}
+}
+
+function homeLocate(){if(!window.hmap||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];hmap.setView(ll,17);try{localStorage.setItem('gs_geo',JSON.stringify({lat:ll[0],lon:ll[1],savedAt:new Date().toISOString()}))}catch(_){}if(window.hmark)hmark.remove();window.hmark=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#ff3b5c',fillOpacity:1}).addTo(hmap)},()=>{},{enableHighAccuracy:true,timeout:15000})}
 $('homeLocate').onclick=homeLocate;
 (function(){if(!document.getElementById('leaflet-css')){const c=document.createElement('link');c.id='leaflet-css';c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);const s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';document.head.appendChild(s)}
  const t=setInterval(()=>{if(window.L){clearInterval(t);homeMapInit()}},300);setTimeout(()=>clearInterval(t),20000)})();
@@ -1021,7 +1323,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-connect],
 if(communityConfigured){communityInit().catch(e=>cStatus('Community setup error: '+e.message))}else{cStatus('Setup required: configure Supabase URL/key and run the included database schema.');}
 
 </script>
-<script src="/features.js"></script>
+<script src="/features.js?v=5"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}
 $('communityDelete').onclick=async()=>{
  if(!confirm('Delete your account and community profile permanently? This cannot be undone.'))return;
