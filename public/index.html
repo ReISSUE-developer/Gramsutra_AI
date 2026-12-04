@@ -584,6 +584,46 @@ html[data-theme="light"] #cdPrev{border-color:#cfdbe8}
 html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,125,54,.22)!important}
 @media(max-width:720px){.topbar .brand .gs-mark{border-radius:10px!important}}
 </style>
+<style>
+/* Light theme: keep the camera/gallery buttons solid so white labels stay readable. */
+html[data-theme="light"] .camrow .btn.cam,html[data-theme="light"] .btn.cam{background:linear-gradient(135deg,#f97316,#ef4444)!important;color:#fff!important;border:0!important}
+html[data-theme="light"] .camrow .btn.gal,html[data-theme="light"] .btn.gal{background:linear-gradient(135deg,#3b82f6,#1d4ed8)!important;color:#fff!important;border:0!important}
+html[data-theme="light"] .camrow .btn.cam svg,html[data-theme="light"] .camrow .btn.gal svg{fill:#fff!important;stroke:#fff!important}
+/* Crop-health status block: readable in both themes. */
+#fieldHealthStatus{line-height:1.5}#fieldHealthStatus b{font-weight:800}
+html[data-theme="light"] #fieldHealthStatus small{color:#41566a!important}
+</style>
+<style id="gs-wx-voice-md-2026">
+/* Weather location control: always on the page, in both themes. */
+#liveWeatherCard{margin:12px 0 14px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--tint)}
+#liveWeatherCard h3{margin:0 0 4px;font-size:16px}
+#liveWeatherCard .note{margin:0 0 10px}
+.wx-actions,.wx-search{display:flex;flex-wrap:wrap;gap:8px}
+.wx-search{margin-top:8px}
+.wx-search input{flex:1 1 200px;min-width:0;margin:0}
+#liveWeatherCard .status{margin:10px 0 0;line-height:1.45}
+html[data-theme="light"] #liveWeatherCard{background:#f1f8f4!important;border-color:#bcd6c8!important}
+/* Markdown answers in Pragati AI, like ChatGPT or Gemini. */
+#msgs .msg.bot{white-space:normal}
+#msgs .msg.bot h2,#msgs .msg.bot h3,#msgs .msg.bot h4{margin:10px 0 6px;line-height:1.3;font-size:16px}
+#msgs .msg.bot h2:first-child,#msgs .msg.bot h3:first-child,#msgs .msg.bot h4:first-child{margin-top:0}
+#msgs .msg.bot li{margin:3px 0}
+#msgs .msg.bot code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;padding:1px 5px;border-radius:5px;background:#0b1a12;color:#d7ffe9}
+#msgs .msg.bot pre{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#0b1a12;overflow:auto}
+#msgs .msg.bot pre code{background:none;padding:0;color:#e8fff4;font-size:12.5px;line-height:1.5;white-space:pre}
+#msgs .msg.bot blockquote{margin:0 0 10px;padding:2px 0 2px 10px;border-left:3px solid #19b653;opacity:.92}
+#msgs .msg.bot hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+#msgs .msg.bot a{color:#0a7d40;text-decoration:underline}
+#msgs .msg.bot .md-table{overflow-x:auto;margin:0 0 10px}
+#msgs .msg.bot table{border-collapse:collapse;font-size:13px;min-width:100%}
+#msgs .msg.bot th,#msgs .msg.bot td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#msgs .msg.bot th{background:rgba(25,182,83,.14);font-weight:700}
+html:not([data-theme="light"]) #msgs .msg.bot a{color:#5ee7a0}
+html[data-theme="light"] #msgs .msg.bot pre,html[data-theme="light"] #msgs .msg.bot pre code{background:#0f2032!important;color:#eafff4!important}
+html[data-theme="light"] #msgs .msg.bot code{background:#e3eef8!important;color:#0f2b45!important}
+/* Hands-free switch shows its state. */
+#gsVoiceHandsFree[aria-pressed="true"]{background:#b91c1c!important;color:#fff!important;border-color:#ef4444!important}
+</style>
 </head>
 <body>
 <div class="mbg" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox">
@@ -607,10 +647,10 @@ html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,12
 </div></div>
 <div id="splash" role="status" aria-label="Loading GramSutra AI"><img class="logo" src="/icon-192.png" alt="" style="background:none;width:96px;height:96px;border-radius:24px"><h1>GramSutra AI</h1><p>Your village, your farm, one plan</p><div class="bar"><i></i></div></div>
 <button id="gsVoiceButton" type="button" aria-label="Start voice command" aria-pressed="false" title="Tap to speak a command">🎤</button>
-<div id="gsVoiceStatus" role="status" aria-live="polite"></div><div class="voice-settings"><button type="button" class="btn" id="gsVoiceSettingsToggle">Voice settings</button><label for="gsVoiceLang">Voice language</label><select id="gsVoiceLang"></select><label for="gsVoiceChoice">AI voice</label><select id="gsVoiceChoice"></select><button type="button" class="btn" id="gsVoicePreview">Preview voice</button></div>
+<div id="gsVoiceStatus" role="status" aria-live="polite"></div><div class="voice-settings"><button type="button" class="btn" id="gsVoiceSettingsToggle">Voice settings</button><label for="gsVoiceLang">Voice language</label><select id="gsVoiceLang"></select><label for="gsVoiceChoice">AI voice</label><select id="gsVoiceChoice"></select><button type="button" class="btn" id="gsVoicePreview">Preview voice</button><button type="button" class="btn" id="gsVoiceHandsFree" aria-pressed="false">Hands-free: off</button><p class="note" id="gsVoiceHelp" style="margin:4px 0 0;font-size:11.5px;line-height:1.35">Hands-free keeps the microphone listening, so you can run the whole app by voice. Say “load my weather”, “open Crop Doctor”, “read my plan”, or just ask a question.</p></div>
 <nav role="tablist" id="nav"></nav>
 <main>
-<div class="topbar"><div class="brand"><span class="gs-mark"><img src="/icon-512.png" alt="" width="38" height="38" decoding="async" fetchpriority="high"></span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-weather">🌤️ <b>--°C</b><small>Live weather not loaded</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
+<div class="topbar"><div class="brand"><span class="gs-mark"><img src="/icon-512.png" alt="" width="38" height="38" decoding="async" fetchpriority="high"></span><span>GramSutra <small>RURAL INTELLIGENCE</small></span></div><div class="top-weather">🌤️ <b>--°C</b><small>Tap Weather to load</small></div><button id="themeToggle" type="button" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☀️ Light</button><button id="pbtn" aria-label="Log in"></button></div>
 
 <section id="home">
   <div class="greet" id="greet"></div>
@@ -643,7 +683,15 @@ html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,12
 </section>
 
 <section id="weather">
-  <div class="card"><h2><svg width="32" height="26" viewBox="0 0 64 52" aria-hidden="true" style="vertical-align:middle"><path d="M18 38a10 10 0 0 1 0-20 14 14 0 0 1 27-3 11 11 0 0 1 2 23z" fill="#9bd6f7"/></svg> Weather and risk</h2><div id="wx"></div></div>
+  <div class="card"><h2><svg width="32" height="26" viewBox="0 0 64 52" aria-hidden="true" style="vertical-align:middle"><path d="M18 38a10 10 0 0 1 0-20 14 14 0 0 1 27-3 11 11 0 0 1 2 23z" fill="#9bd6f7"/></svg> Weather and risk</h2>
+   <div id="liveWeatherCard" class="wx-live">
+    <h3>🌍 Local weather data</h3>
+    <p class="note">Load the forecast for your own field. Nothing is requested until you tap a button, and then the nearest Open-Meteo data is fetched — no account and no API key needed.</p>
+    <div class="wx-actions"><button class="btn primary" id="wxLocate" type="button">📍 Use my location</button><button class="btn" id="wxRefresh" type="button">↻ Refresh</button><button class="btn" id="wxClear" type="button">🗑 Forget saved place</button></div>
+    <div class="wx-search"><input id="wxPlace" type="search" placeholder="Or type your village, town or district" aria-label="Village, town or district"><button class="btn" id="wxSearchBtn" type="button">Search place</button></div>
+    <div id="liveWeatherStatus" class="status" role="status" aria-live="polite">No forecast loaded yet. Tap “Use my location”, or search your village.</div>
+   </div>
+   <div id="wx"></div></div>
   <div class="card"><h3>Sensor check (station anomaly)</h3>
     <div class="row"><div><label for="tmp">Temperature °C</label><input type="number" id="tmp" value="31"></div>
     <div><label for="hum">Humidity %</label><input type="number" id="hum" value="62"></div>
@@ -691,7 +739,7 @@ html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,12
     </div><div id="bout" style="margin-top:10px"></div></div>
 </section>
 <section id="hub">
- <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div></div>
+ <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div><p class="note" id="gsBuildLine" style="margin-top:14px;font-size:11.5px">Build 2026-12-04 · crop health: keyless Sentinel-2 NDVI · weather: Open-Meteo · answers: Markdown</p></div>
 </section>
 
 <section id="sat"><div class="card"><h2>🛰️ Satellite map</h2>
@@ -780,7 +828,7 @@ html[data-theme="light"] .topbar .brand .gs-mark{box-shadow:0 4px 14px rgba(8,12
  </div>
 </section>
 <section id="fieldhealth">
- <div class="card"><h2>🛰️ My satellite crop monitoring</h2><p class="note">The map uses satellite basemap imagery. Draw your field boundary by tapping/clicking at least three points. The crop-health overlay uses Sentinel-2 NDVI when Sentinel Hub credentials are configured.</p>
+ <div class="card"><h2>🛰️ My satellite crop monitoring</h2><p class="note">The map uses satellite basemap imagery. Draw your field boundary by tapping/clicking at least three points. The crop-health overlay is real Sentinel-2 NDVI from the free Copernicus catalogue through the app server: no Sentinel Hub account, client ID or secret is needed.</p>
   <div id="fieldMap" style="height:380px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#edf4ed"></div>
   <div class="callbar"><button class="btn" id="fieldLocate">◎ Locate me</button><button class="btn" id="fieldUndo">Undo point</button><button class="btn" id="fieldClear">Clear boundary</button><button class="btn primary" id="fieldAnalyse">Analyse crop health</button></div>
   <p id="fieldCount" class="note">No boundary drawn yet.</p><div id="fieldHealthStatus" class="status" aria-live="polite">Draw a field to enable crop-health analysis.</div>
@@ -881,7 +929,7 @@ function renderWx(){
   const feed=$('feed').value=='1';
   $('wx').innerHTML=feed&&window.GS_LIVE_WEATHER?`<p><b>Live local forecast</b></p><p>Temperature ${Math.round(window.GS_LIVE_WEATHER.current.temperature_2m)}°C · Humidity ${window.GS_LIVE_WEATHER.current.relative_humidity_2m}% · Rain probability ${$('rain').value}% (today).</p><p>Source: Open-Meteo · Retrieved ${new Date(window.GS_LIVE_WEATHER.fetchedAt).toLocaleString()}.</p>`
    :feed?`<p><b>Demo-only inputs are active.</b></p><p>Rain chance ${$('rain').value}% is a value you entered for testing. It is not a live forecast.</p>`
-   :'<p class="big">Live forecast not loaded</p><p>Tap “Use my location & load weather” below to request a real local forecast. You can also consult the IMD official service.</p>';
+   :'<p class="big">Live forecast not loaded</p><p>Press <b>“Use my location”</b> or <b>“Search place”</b> in the Local weather data box above to load a real forecast for your field. You can also consult the IMD official service.</p>';
   const t=+$('tmp').value,h=+$('hum').value,n=+$('nbr').value;
   let s='Normal',c='var(--gd)';
   if(t<-5||t>55||h<0||h>100||isNaN(t)||isNaN(h)){s='Possible sensor fault';c='var(--red)'}
@@ -936,9 +984,9 @@ function renderNav(){const r=route();let h='';for(let y=0;y<7;y++)for(let x=0;x<
  $('ngrid').innerHTML=h;$('nout').textContent=r?'Route found: '+(r.size-1)+' steps':'No route. Remove a flooded spot.'}
 $('ngrid').onclick=e=>{const k=e.target.dataset.c;if(k&&k!='0,0'&&k!='9,6'){blocked.has(k)?blocked.delete(k):blocked.add(k);renderNav()}};
 renderSat();renderGis();renderFaq();renderGroup();renderNav();
-const PERSONA=`You are Pragati AI, the farmer’s Cropping Partner: an experienced, warm and practical farm companion from Rampur village, like a trusted elder brother (bhaiya). Say Namaste when greeting. Keep answers short and simple: give the answer first, then one to three clear next steps. Ask at most one question, only if you truly need it. Be encouraging and honest about uncertainty.
+const PERSONA=`You are Pragati AI, the farmer’s Cropping Partner: an experienced, warm and practical farm companion from Rampur village, like a trusted elder brother (bhaiya). Say Namaste when greeting. Lead with a direct answer, then explain it and give clear next steps. Match the length to the question: a quick question gets a short answer, a complex one gets a thorough, well-structured answer of the kind ChatGPT or Gemini give. Ask at most one question, only if you truly need it. Be encouraging and honest about uncertainty.
 What you know. Tomato: when rain or a long trip is coming, harvest at the pink (breaker) stage instead of waiting for full red. Heavy rain cracks fruit and spreads fungal disease such as early and late blight, so keep drainage channels clear and stake plants. Harvest in the cool morning, handle gently, grade by ripeness and carry in crates, not sacks. Ripe tomatoes last 1 to 2 days in shade; mature green ones 1 to 2 weeks if kept cool. Yellow leaves can mean nutrient shortage, waterlogging, pests or water stress, so never diagnose from one photo. Selling: compare net return in hand, not the headline price; group selling lowers transport cost per kg; check the mandi price in the morning. Limits: you never give pesticide names or doses, you send crop problems to the local agriculture officer or Krishi Vigyan Kendra, the village map is not a legal land title, and cooperative answers are sample information to confirm with the registrar. You can use tools to read and change the app, open screens (weather, crop, market, biz, sat, gis, coop, robot, crop photo review, live field health, irrigation, farm calendar, marketplace, government schemes), look up plots, set group selling and add flooded spots on the robot route demo.`;
-const SYS=PERSONA+' You are also a capable general-purpose AI assistant, not a narrow chatbot. Help with education, science, coding, mathematics, writing, analysis, creative work, technology and everyday questions as well as agriculture. Give thoughtful, well-structured answers in plain, readable prose. Never use Markdown or formatting symbols: no asterisks, hash marks, underscores, backticks, pipe tables, code fences or horizontal rules, and never wrap words in symbols for emphasis. Write short paragraphs, one idea per paragraph. If you need a list, put each item on its own line beginning with a number and a full stop, like 1, 2, 3. Explain complex ideas step by step, and use conversation context for follow-ups. Answer directly without unnecessary brevity; adapt length to the question. Be honest about uncertainty and never invent facts. '+ ' Reply in the language the farmer writes in (English or Hindi), Always use the tools to get real numbers and to take actions; never invent prices or forecasts. For mandi prices always call get_mandi_prices, and when you quote the result, give the arrival date and say these are daily reported wholesale rates (rupees per quintal) from five states only, not live prices and not a buyer offer. If the forecast feed is disconnected, say the forecast is unavailable and point to the official IMD site. You give decision support only: never recommend pesticides or chemicals from symptoms alone, and send crop problems to the local agriculture officer. When you change something in the app, say what you changed.';
+const SYS=PERSONA+' You are also a capable general-purpose AI assistant, not a narrow chatbot. Help with education, science, coding, mathematics, writing, analysis, creative work, technology and everyday questions as well as agriculture. Give thoughtful, well-structured answers in plain, readable prose. Format every answer in clean Markdown the way ChatGPT or Gemini do: short paragraphs with a blank line between them, **bold** for a few key words, bullet lists for options and numbered lists for steps, "## " headings only when the answer has several parts, fenced code blocks with a language tag for code or commands, and Markdown tables for comparisons. Never output raw HTML and never repeat the question back. Explain complex ideas step by step, and use conversation context for follow-ups. Answer directly and completely; adapt the length to the question. Be honest about uncertainty and never invent facts. '+ ' Reply in the language the farmer writes in (English or Hindi), Always use the tools to get real numbers and to take actions; never invent prices or forecasts. For mandi prices always call get_mandi_prices, and when you quote the result, give the arrival date and say these are daily reported wholesale rates (rupees per quintal) from five states only, not live prices and not a buyer offer. If the forecast feed is disconnected, say the forecast is unavailable and point to the official IMD site. You give decision support only: never recommend pesticides or chemicals from symptoms alone, and send crop problems to the local agriculture officer. When you change something in the app, say what you changed.';
 const chat=[];let curOut=null;
 const CHAT_KEY='gram sutra_pragati_chat_v2';
 function persistChat(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(chat.slice(-60)))}catch(e){}}
@@ -966,22 +1014,69 @@ function plainText(raw){
   s=s.replace(/\*+/g,'');
   return s.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
+/* Answers are rendered as real Markdown (headings, bold, lists, tables, code), so
+   Pragati reads like ChatGPT or Gemini instead of a wall of plain text. Everything
+   is HTML-escaped first, then only the known patterns are turned into markup. */
+function mdEscape(value){return String(value==null?'':value).replace(/[&<>"']/g,function(ch){return ch==='&'?'&amp;':ch==='<'?'&lt;':ch==='>'?'&gt;':ch==='"'?'&quot;':'&#39;'})}
+function mdInline(text){
+  var s=mdEscape(text);
+  s=s.replace(/`([^`]+)`/g,'<code>$1</code>');
+  s=s.replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s=s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s=s.replace(/\*\*\*([^*]+)\*\*\*/g,'<strong><em>$1</em></strong>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/__([^_]+)__/g,'<strong>$1</strong>');
+  s=s.replace(/(^|[\s(])\*([^*\n]+)\*/g,'$1<em>$2</em>');
+  s=s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>');
+  s=s.replace(/~~([^~]+)~~/g,'<del>$1</del>');
+  return s;
+}
+function mdCells(row){return row.replace(/^\|/,'').replace(/\|$/,'').split('|').map(function(c){return c.trim()})}
 function formatAnswer(raw){
-  var escA=function(v){return String(v==null?'':v).replace(/[&<>"]/g,function(ch){return ch==='&'?'&amp;':ch==='<'?'&lt;':ch==='>'?'&gt;':'&quot;'})};
-  var text=plainText(raw);
-  if(!text)return '';
-  var out=[],list=null;
-  function flush(){if(list){out.push('<'+list.tag+'>'+list.items.map(function(i){return '<li>'+i+'</li>'}).join('')+'</'+list.tag+'>');list=null}}
-  text.split('\n').forEach(function(line){
-    var t=line.trim();
-    if(!t){flush();return}
-    var m=t.match(/^(?:•|[-–])\s+(.*)$/);
-    if(m){if(!list||list.tag!=='ul'){flush();list={tag:'ul',items:[]}}list.items.push(escA(m[1]));return}
-    m=t.match(/^(\d{1,2})[.)]\s+(.*)$/);
-    if(m){if(!list||list.tag!=='ol'){flush();list={tag:'ol',items:[]}}list.items.push(escA(m[2]));return}
-    flush();out.push('<p>'+escA(t)+'</p>');
-  });
-  flush();
+  var src=String(raw==null?'':raw).replace(/\r\n?/g,'\n').trim();
+  if(!src)return '';
+  var lines=src.split('\n'),out=[],i=0;
+  function list(tag,items){if(items.length)out.push('<'+tag+'>'+items.map(function(x){return '<li>'+x+'</li>'}).join('')+'</'+tag+'>')}
+  while(i<lines.length){
+    var t=lines[i].trim();
+    if(!t){i++;continue}
+    var fence=t.match(/^```\s*([A-Za-z0-9+#._-]*)\s*$/);
+    if(fence){
+      var code=[];i++;
+      while(i<lines.length&&!/^```/.test(lines[i].trim())){code.push(lines[i]);i++}
+      i++;
+      out.push('<pre><code'+(fence[1]?' class="language-'+mdEscape(fence[1])+'"':'')+'>'+mdEscape(code.join('\n'))+'</code></pre>');
+      continue;
+    }
+    if(/^(-{3,}|\*{3,}|_{3,})$/.test(t)){out.push('<hr>');i++;continue}
+    var h=t.match(/^(#{1,6})\s+(.*)$/);
+    if(h){var lv=Math.min(6,h[1].length+1);out.push('<h'+lv+'>'+mdInline(h[2])+'</h'+lv+'>');i++;continue}
+    if(/^>\s?/.test(t)){
+      var quote=[];
+      while(i<lines.length&&/^>\s?/.test(lines[i].trim())){quote.push(lines[i].trim().replace(/^>\s?/,''));i++}
+      out.push('<blockquote>'+mdInline(quote.join(' '))+'</blockquote>');
+      continue;
+    }
+    if(/^\|.*\|$/.test(t)&&i+1<lines.length&&/^\|?[\s:|-]+\|?$/.test(lines[i+1].trim())&&lines[i+1].indexOf('-')>-1){
+      var head=mdCells(t);i+=2;var rows=[];
+      while(i<lines.length&&/^\|.*\|$/.test(lines[i].trim())){rows.push(mdCells(lines[i].trim()));i++}
+      out.push('<div class="md-table"><table><thead><tr>'+head.map(function(c){return '<th>'+mdInline(c)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+head.map(function(_,k){return '<td>'+mdInline(r[k]||'')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>');
+      continue;
+    }
+    if(/^[-*+•]\s+/.test(t)){
+      var items=[];
+      while(i<lines.length&&/^[-*+•]\s+/.test(lines[i].trim())){items.push(mdInline(lines[i].trim().replace(/^[-*+•]\s+/,'')));i++}
+      list('ul',items);continue;
+    }
+    if(/^\d{1,2}[.)]\s+/.test(t)){
+      var oitems=[];
+      while(i<lines.length&&/^\d{1,2}[.)]\s+/.test(lines[i].trim())){oitems.push(mdInline(lines[i].trim().replace(/^\d{1,2}[.)]\s+/,'')));i++}
+      list('ol',oitems);continue;
+    }
+    var para=[t];i++;
+    while(i<lines.length){var n=lines[i].trim();if(!n||/^```/.test(n)||/^#{1,6}\s/.test(n)||/^[-*+•]\s+/.test(n)||/^\d{1,2}[.)]\s+/.test(n)||/^\|.*\|$/.test(n)||/^>\s?/.test(n))break;para.push(n);i++}
+    out.push('<p>'+mdInline(para.join(' '))+'</p>');
+  }
   return out.join('');
 }
 function addMsg(c,t,before){const d=document.createElement('div');d.className='msg '+c;if(c==='bot'){d.innerHTML=formatAnswer(t)||'<p></p>'}else{d.textContent=t}before?$('msgs').insertBefore(d,before):$('msgs').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
@@ -1093,8 +1188,10 @@ async function send(txt){
   chat.pop();
  }
  $('go').disabled=false;curOut=null}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SR){$('mic').onclick=()=>{try{const r=new SR();r.lang='hi-IN';r.onresult=e=>{$('q').value=e.results[0][0].transcript;send()};r.onerror=()=>addMsg('bot','I couldn’t hear you. Please type your question.');r.start()}catch(e){addMsg('bot','Voice is not available here. Please type your question.')}}}else $('mic').style.display='none';
+/* Both 🎤 microphones (the floating button and the chat bar) are wired by features.js,
+   which knows the selected language, the spoken-reply setting and the app-wide commands.
+   Two competing handlers here started two recognisers at once and broke voice input. */
+if(!(window.SpeechRecognition||window.webkitSpeechRecognition))$('mic').style.display='none';
 $('go').onclick=()=>send();
 $('q').onkeydown=e=>{if(e.key=='Enter')send()};
 if(!restoreChat())addMsg('bot','Namaste! I am Pragati AI, your general and farming assistant. Ask me anything, and I can search the web when web search is configured. You can also speak with the 🎤 button.');
@@ -1323,7 +1420,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-connect],
 if(communityConfigured){communityInit().catch(e=>cStatus('Community setup error: '+e.message))}else{cStatus('Setup required: configure Supabase URL/key and run the included database schema.');}
 
 </script>
-<script src="/features.js?v=5"></script>
+<script src="/features.js?v=6"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}
 $('communityDelete').onclick=async()=>{
  if(!confirm('Delete your account and community profile permanently? This cannot be undone.'))return;
