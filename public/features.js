@@ -12,7 +12,7 @@
   };
   const requestGeo = () => new Promise((resolve,reject) => {
     if (!navigator.geolocation) return reject(new Error('Location is not supported in this browser.'));
-    navigator.geolocation.getCurrentPosition(p => resolve({lat:p.coords.latitude,lon:p.coords.longitude}), e => reject(new Error(e.code===1?'Location permission was denied.':'Could not read your location.')));
+    navigator.geolocation.getCurrentPosition(p => resolve({lat:p.coords.latitude,lon:p.coords.longitude}), e => reject(new Error(e.code===1?'Location permission was denied. Type your village or district in the Weather page instead.':'Could not read your location. Type your village or district in the Weather page instead.')));
   });
   const readGeo = () => { try { return JSON.parse(localStorage.getItem('gs_geo') || 'null'); } catch (_) { return null; } };
   const saveGeo = g => { localStorage.setItem('gs_geo', JSON.stringify({...g,savedAt:new Date().toISOString()})); };
@@ -87,76 +87,214 @@
     return true;
   }
 
-  function handleVoiceTranscript(transcript) {
-    const spoken = normalizeSpeech(transcript);
-    if (!spoken) return;
-    const routeId = routeFromSpeech(spoken);
-    if (routeId) {
-      openVoiceRoute(routeId);
-      return;
-    }
-    if ($f('modal') && !$f('modal').hidden) {
-      if ($f('gsVoiceStatus')) $f('gsVoiceStatus').textContent = 'Please finish login first, then use voice commands across GramSutra.';
-      return;
-    }
-    if ($f('q') && typeof send === 'function') {
-      show('ask');
-      if (typeof render === 'function') render();
-      $f('q').value = transcript;
-      send(transcript).catch(() => {});
-      return;
-    }
-    if ($f('gsVoiceStatus')) $f('gsVoiceStatus').textContent = 'I heard you, but could not match that command. Try “open Crop Doctor” or ask Pragati AI.';
-  }
-
+  // --- App-wide voice control -------------------------------------------------
+  // One recogniser is shared by the floating 🎤, the chat microphone and hands-free
+  // mode. Every command confirms itself out loud and on screen, so the whole app can
+  // be used without touching the screen.
   const liveStatus = $f('gsVoiceStatus');
   const voiceButton = $f('gsVoiceButton');
   const micButton = $f('mic');
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const HANDS_KEY = 'gs_voice_hands_free';
+  let handsFree = false, listening = false, activeRec = null, voiceBusy = false, lastVoiceLang = null;
+  let hideTimer = null;
 
-  function startListeningFor(langName = getLang()) {
-    if (!Recognition) {
-      if (liveStatus) liveStatus.textContent = 'Voice recognition is not supported in this browser. Try a current Chrome browser, or use typing.';
+  function sayStatus(message, sticky) {
+    if (!liveStatus) return;
+    liveStatus.textContent = message;
+    liveStatus.classList.add('show');
+    clearTimeout(hideTimer);
+    if (!sticky) hideTimer = setTimeout(() => liveStatus.classList.remove('show'), 12000);
+  }
+
+  function updateHandsFreeButton() {
+    const btn = $f('gsVoiceHandsFree');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', handsFree ? 'true' : 'false');
+    btn.textContent = handsFree ? 'Hands-free: on' : 'Hands-free: off';
+  }
+
+  const spokenLabels = {home:'Home', weather:'Weather', crop:'Crop Doctor', market:'Market Rates', biz:'Business planner', sat:'Satellite map', gis:'My fields', coop:'Cooperative help', robot:'Robot route demo', ask:'Pragati AI', community:'Community', cropai:'AI crop photo check', fieldhealth:'Live satellite health', irrigation:'Smart irrigation', farmcalendar:'Farm calendar', marketplace:'Farmer marketplace', schemes:'Schemes and services', hub:'Explore'};
+
+  function planSummary() {
+    const plan = Array.isArray(window.PLAN) ? window.PLAN : [];
+    if (!plan.length) return 'Your action plan is empty right now. Open Home after loading a local forecast.';
+    return plan.slice(0, 6).map((t, i) => (i + 1) + '. ' + t[1] + '. ' + (t[2] || '')).join(' ');
+  }
+
+  async function loadWeatherByVoice() {
+    openVoiceRoute('weather');
+    sayStatus('Opening Weather and loading your local forecast…', true);
+    try {
+      if (typeof window.GS_loadWeather === 'function') await window.GS_loadWeather();
+      const w = window.GS_LIVE_WEATHER;
+      if (w?.current) speakText(`Weather loaded. ${Math.round(w.current.temperature_2m)} degrees Celsius, humidity ${w.current.relative_humidity_2m} percent, rain chance ${Math.round(w.rainChance || 0)} percent.`, getLang());
+      else sayStatus('Weather is open. Tap “Use my location” or search your village to load the forecast.');
+    } catch (e) {
+      sayStatus('Weather could not be loaded: ' + ((e && e.message) || e));
+    }
+  }
+
+  function toggleThemeByVoice() {
+    const btn = $f('themeToggle');
+    if (!btn) { sayStatus('The theme button is not available.'); return; }
+    const mode = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    btn.click();
+    sayStatus('Switched to ' + mode + ' theme.');
+    speakText('Switched to ' + mode + ' theme.', getLang());
+  }
+
+  function stopVoice(quiet) {
+    handsFree = false;
+    updateHandsFreeButton();
+    listening = false;
+    try { activeRec?.abort?.(); } catch (_) {}
+    activeRec = null;
+    if (voiceButton) { voiceButton.setAttribute('aria-pressed', 'false'); voiceButton.textContent = '🎤'; }
+    window.speechSynthesis?.cancel?.();
+    if (!quiet) sayStatus('Voice control stopped.');
+  }
+
+  const voiceActions = [
+    {names:['load my weather','load weather','local weather','weather here','my weather','update weather','get weather','show my weather','मौसम लोड','मेरा मौसम','मौसम बताओ','मौसम देखो','আমার আবহাওয়া','నా వాతావరణం','என் வானிலை'], run: loadWeatherByVoice},
+    {names:['read my plan','read the plan','read plan','read my tasks','today plan','what is my plan','मेरा प्लान','योजना पढ़ो','कार्य योजना','आज का काम'], run:()=>{openVoiceRoute('home');sayStatus('Reading your action plan…', true);speakText(planSummary(), getLang());}},
+    {names:['read the reply','read last reply','read that again','speak the answer','read the answer','जवाब पढ़ो','फिर से बोलो','उत्तर सुनाओ'], run:()=>{if(!speakLastReply())sayStatus('There is no reply to read yet. Ask a question first.');}},
+    {names:['stop listening','stop voice','stop hands free','stop hands-free','सुनना बंद','बंद करो'], run:()=>stopVoice(false)},
+    {names:['hands free','hands-free','keep listening','hands free mode','हैंड्स फ्री','सुनते रहो'], run:()=>{handsFree=true;try{localStorage.setItem(HANDS_KEY,'1')}catch(_){}updateHandsFreeButton();sayStatus('Hands-free is on. I will keep listening.');startListeningFor(lastVoiceLang||getLang(),{handsFree:true});}},
+    {names:['switch theme','change theme','toggle theme','light mode','dark mode','light theme','dark theme','थीम बदलो','दिन मोड','रात मोड'], run: toggleThemeByVoice},
+    {names:['open my profile','show my profile','my profile','edit my profile','मेरा प्रोफ़ाइल','मेरी प्रोफाइल'], run:()=>{const btn=$f('pbtn');if(btn){btn.click();sayStatus('Opened your profile.');}else sayStatus('The profile button is not available.');}},
+    {names:['go back','back to features','all features','सभी फीचर'], run:()=>{openVoiceRoute('hub');sayStatus('Opened Explore.');}}
+  ];
+
+  function findVoiceAction(text) {
+    let best = null;
+    for (const action of voiceActions) {
+      for (const name of action.names) {
+        const key = normalizeSpeech(name);
+        if (!key || !text.includes(key)) continue;
+        if (!best || key.length > best.length) best = {action, length:key.length};
+      }
+    }
+    return best?.action || null;
+  }
+
+  async function askPragatiByVoice(transcript) {
+    if (!$f('q') || typeof send !== 'function') { sayStatus('The assistant is still loading. Please try again in a moment.'); return; }
+    openVoiceRoute('ask');
+    $f('q').value = transcript;
+    voiceBusy = true;
+    sayStatus('Asking Pragati AI…', true);
+    try {
+      await send(transcript);
+      sayStatus('Pragati AI answered. Tap 🎤 to ask again, or say “read the reply”.');
+      if (!shouldAutoSpeak()) speakLastReply();
+    } catch (e) {
+      sayStatus('Pragati AI could not answer: ' + ((e && e.message) || e));
+    } finally {
+      voiceBusy = false;
+      if (handsFree) scheduleRestart(lastVoiceLang || getLang());
+    }
+  }
+
+  function handleVoiceTranscript(transcript) {
+    const spoken = normalizeSpeech(transcript);
+    if (!spoken) return;
+    const action = findVoiceAction(spoken);
+    if (action) {
+      try { action.run(spoken); } catch (e) { sayStatus('That command could not run: ' + ((e && e.message) || e)); }
       return;
     }
+    const routeId = routeFromSpeech(spoken);
+    if (routeId) {
+      openVoiceRoute(routeId);
+      const label = spokenLabels[routeId] || routeId;
+      sayStatus('Opened ' + label + '.');
+      speakText('Opened ' + label + '.', getLang());
+      return;
+    }
+    if ($f('modal') && !$f('modal').hidden) {
+      sayStatus('Please finish login first, then use voice commands across GramSutra.');
+      return;
+    }
+    askPragatiByVoice(transcript);
+  }
+
+  function scheduleRestart(langName) {
+    if (!handsFree || voiceBusy) return;
+    const wait = () => {
+      if (!handsFree) return;
+      if (window.speechSynthesis?.speaking) { setTimeout(wait, 400); return; }
+      setTimeout(() => { if (handsFree) startListeningFor(langName); }, 300);
+    };
+    setTimeout(wait, 400);
+  }
+
+  function startListeningFor(langName = getLang(), opts = {}) {
+    if (!Recognition) { sayStatus('Voice recognition is not supported in this browser. Use Chrome or Edge, or type your question.'); return; }
+    if (opts.handsFree !== undefined) handsFree = !!opts.handsFree;
+    lastVoiceLang = langName;
+    if (listening) { try { activeRec?.abort?.(); } catch (_) {} }
+    window.speechSynthesis?.cancel?.();
     const chosen = langCode[langName] || langCode.English || 'en-IN';
     const rec = new Recognition();
+    activeRec = rec;
     rec.lang = chosen;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
+    rec.continuous = false;
     rec.onstart = () => {
-      if (voiceButton) {
-        voiceButton.setAttribute('aria-pressed', 'true');
-        voiceButton.textContent = '⏹';
-      }
-      if (liveStatus) liveStatus.textContent = 'Listening in ' + (langName || 'English') + '. Say a feature name or ask Pragati AI.';
+      listening = true;
+      if (voiceButton) { voiceButton.setAttribute('aria-pressed', 'true'); voiceButton.textContent = '⏹'; }
+      sayStatus((handsFree ? 'Hands-free is on. ' : '') + 'Listening in ' + langName + '… Say a screen name, a command, or a question.', true);
     };
     rec.onresult = e => {
-      const text = e.results?.[0]?.[0]?.transcript || '';
+      let text = '';
+      for (let i = e.resultIndex || 0; i < e.results.length; i++) {
+        const result = e.results[i];
+        if (result.isFinal || i === e.results.length - 1) text += result[0]?.transcript || '';
+      }
+      text = (text || e.results?.[0]?.[0]?.transcript || '').trim();
       if (text) handleVoiceTranscript(text);
     };
     rec.onerror = e => {
-      if (liveStatus) liveStatus.textContent = e.error === 'not-allowed' ? 'Microphone permission is blocked. Allow microphone access in your browser settings.' : 'Could not recognise speech. Check your microphone and try again.';
-    };
-    rec.onend = () => {
-      if (voiceButton) {
-        voiceButton.setAttribute('aria-pressed', 'false');
-        voiceButton.textContent = '🎤';
+      listening = false;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        handsFree = false; updateHandsFreeButton();
+        sayStatus('Microphone permission is blocked. Allow microphone access in your browser settings, then tap 🎤 again.');
+      } else if (e.error === 'no-speech') {
+        sayStatus(handsFree ? 'I did not hear anything. Listening again…' : 'I did not hear anything. Tap 🎤 and try again.');
+      } else if (e.error !== 'aborted') {
+        sayStatus('Could not recognise speech (' + e.error + '). Check your microphone and try again.');
       }
     };
-    try { rec.start(); } catch (e) { if (liveStatus) liveStatus.textContent = 'Could not start microphone: ' + e.message; }
+    rec.onend = () => {
+      listening = false;
+      if (voiceButton) { voiceButton.setAttribute('aria-pressed', 'false'); voiceButton.textContent = '🎤'; }
+      scheduleRestart(langName);
+    };
+    try { rec.start(); } catch (e) { listening = false; sayStatus('Could not start the microphone: ' + e.message); }
   }
-
-  if (voiceButton) {
-    voiceButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));
-  }
-
-  if (micButton) {micButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));}
   const voiceLangSel=$f('gsVoiceLang'),voiceSel=$f('gsVoiceChoice'),voicePreview=$f('gsVoicePreview');
   if(voiceLangSel){voiceLangSel.innerHTML=Object.keys(langCode).map(n=>`<option value="${escF(n)}">${escF(n)}</option>`).join('');voiceLangSel.value=getLang();voiceLangSel.addEventListener('change',()=>{try{localStorage.setItem('gs_voice_language',voiceLangSel.value)}catch(_){}})}
   function fillVoices(){if(!voiceSel||!window.speechSynthesis)return;const vs=window.speechSynthesis.getVoices();const locale=langCode[voiceLangSel?.value||getLang()]||'en-IN';const matches=vs.filter(v=>v.lang.toLowerCase().startsWith(locale.slice(0,2).toLowerCase()));voiceSel.innerHTML=(matches.length?matches:vs).map((v,i)=>`<option value="${i}">${escF(v.name)} · ${escF(v.lang)}</option>`).join('');}
   if(voiceSel){fillVoices();window.speechSynthesis?.addEventListener?.('voiceschanged',fillVoices);voiceLangSel?.addEventListener('change',fillVoices);voiceSel.addEventListener('change',()=>localStorage.setItem('gs_voice_choice',voiceSel.value));}
   if(voicePreview)voicePreview.addEventListener('click',()=>{const v=window.speechSynthesis?.getVoices()?.[Number(voiceSel?.value)];const u=new SpeechSynthesisUtterance('Namaste. I am Pragati AI.');u.lang=langCode[voiceLangSel?.value||getLang()]||'en-IN';if(v)u.voice=v;window.speechSynthesis.cancel();window.speechSynthesis.speak(u)});
+
+  // Wire the microphones and hands-free switch once, after the language controls exist.
+  try { handsFree = localStorage.getItem(HANDS_KEY) === '1'; } catch (_) { handsFree = false; }
+  updateHandsFreeButton();
+  $f('gsVoiceHandsFree')?.addEventListener('click', () => {
+    handsFree = !handsFree;
+    try { localStorage.setItem(HANDS_KEY, handsFree ? '1' : '0'); } catch (_) {}
+    updateHandsFreeButton();
+    if (handsFree) startListeningFor(voiceLangSel?.value || getLang(), {handsFree:true});
+    else stopVoice(true);
+  });
+  const startFromControls = () => startListeningFor(voiceLangSel?.value || getLang());
+  const toggleListening = () => { if (listening) stopVoice(true); else startFromControls(); };
+  if (voiceButton) voiceButton.addEventListener('click', toggleListening);
+  if (micButton) { micButton.addEventListener('click', startFromControls); micButton.style.display = ''; micButton.title = 'Speak in your selected language'; }
+  window.GS_VOICE = {start:startFromControls, stop:()=>stopVoice(false), ask:handleVoiceTranscript, handsFree:(on)=>startListeningFor(voiceLangSel?.value || getLang(), {handsFree:!!on})};
 
   // Keep auto-speak for AI replies when enabled.
   const originalSend = typeof send === 'function' ? send : null;
@@ -253,18 +391,58 @@
   $f('fieldLocate')?.addEventListener('click',async()=>{try{const g=await requestGeo();saveGeo(g);loadLeaflet();if(fmap)fmap.setView([g.lat,g.lon],15);$f('fieldHealthStatus').textContent='Map centred on your location. Draw the field outline to analyse crop health.';}catch(e){$f('fieldHealthStatus').textContent=e.message;}});
   $f('fieldUndo')?.addEventListener('click',()=>{fieldPoints.pop();fieldRenderPoints();});
   $f('fieldClear')?.addEventListener('click',()=>{fieldPoints=[];if(ndviOverlay&&fmap){fmap.removeLayer(ndviOverlay);ndviOverlay=null;}fieldRenderPoints();$f('fieldHealthStatus').textContent='Boundary cleared. Add at least 3 points again.';});
+  // Turn the greyscale NDVI raster into the red/orange/yellow/green overlay and read its statistics.
+  function ndviColorize(dataUrl){
+    return new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.onload=()=>{
+        const w=img.naturalWidth||512,h=img.naturalHeight||512;
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,w,h);
+        const frame=ctx.getImageData(0,0,w,h),d=frame.data;
+        let sum=0,n=0,healthy=0;
+        for(let i=0;i<d.length;i+=4){
+          if(d[i+3]<8) { d[i+3]=0; continue; }
+          const ndvi=-0.1+(d[i]+d[i+1]+d[i+2])/(3*255)*1.0;
+          sum+=ndvi;n++;if(ndvi>=0.5)healthy++;
+          let c;
+          if(ndvi<0.15)c=[210,45,45,180];
+          else if(ndvi<0.30)c=[239,130,40,180];
+          else if(ndvi<0.45)c=[238,207,55,180];
+          else if(ndvi<0.60)c=[143,190,72,180];
+          else c=[28,145,67,185];
+          d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=c[3];
+        }
+        ctx.putImageData(frame,0,0);
+        resolve({url:cv.toDataURL('image/png'),mean:n?sum/n:null,vigorous:n?healthy/n:null,covered:n/(w*h)});
+      };
+      img.onerror=()=>reject(new Error('The NDVI image could not be drawn.'));
+      img.src=dataUrl;
+    });
+  }
   $f('fieldAnalyse')?.addEventListener('click',async()=>{
+    const status=$f('fieldHealthStatus'),button=$f('fieldAnalyse');
     if(!fmap)loadLeaflet();
-    if(fieldPoints.length<3){$f('fieldHealthStatus').textContent='Add at least three boundary points on the map.';return;}
+    if(fieldPoints.length<3){status.textContent='Add at least three boundary points on the map.';return;}
     const ring=fieldPoints.map(([lat,lon])=>[lon,lat]);ring.push(ring[0]);
-    $f('fieldHealthStatus').textContent='Requesting the latest low-cloud Sentinel-2 imagery…';
+    button.disabled=true;
+    status.textContent='Looking up the newest low-cloud Sentinel-2 scene over your field… this usually takes 5–20 seconds.';
     try{
       const r=await fetch(api+'/api/satellite/ndvi',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({geometry:{type:'Polygon',coordinates:[ring]}})});
-      if(!r.ok){const e=await r.json();throw new Error(e.error||'Satellite analysis unavailable.');}
-      const blob=await r.blob(), url=URL.createObjectURL(blob), bounds=L.latLngBounds(fieldPoints);
-      if(ndviOverlay)fmap.removeLayer(ndviOverlay);ndviOverlay=L.imageOverlay(url,bounds,{opacity:.72,interactive:false}).addTo(fmap);fmap.fitBounds(bounds);
-      $f('fieldHealthStatus').textContent='Sentinel-2 NDVI overlay loaded (latest available low-cloud scene from the last 45 days). Red/orange indicate lower vegetation greenness; green indicates higher crop vigour.';
-    }catch(e){$f('fieldHealthStatus').textContent=e.message;}
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.image) throw new Error(j.error||'Satellite analysis unavailable.');
+      status.textContent='Drawing the NDVI overlay…';
+      const art=await ndviColorize(j.image);
+      const bounds=L.latLngBounds(fieldPoints);
+      if(ndviOverlay)fmap.removeLayer(ndviOverlay);
+      ndviOverlay=L.imageOverlay(art.url,bounds,{opacity:.72,interactive:false}).addTo(fmap);fmap.fitBounds(bounds,{padding:[24,24]});
+      const mean=art.mean;
+      const band=mean==null?'not available':mean<0.15?'mostly poor':mean<0.30?'mostly stressed':mean<0.45?'mostly moderate':mean<0.60?'mostly healthy':'vigorous';
+      const sceneDate=j.scene?.acquired?new Date(j.scene.acquired).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'date unknown';
+      const cloud=j.scene?.cloudCover!=null?` · ${Math.round(j.scene.cloudCover)}% cloud`:'';
+      status.innerHTML=`<b>Sentinel-2 NDVI loaded</b> · scene ${escF(sceneDate)}${cloud} · mean NDVI ${mean!=null?mean.toFixed(2):'n/a'} (${escF(band)})${art.vigorous!=null?` · ${Math.round(art.vigorous*100)}% of pixels above 0.50`:''}.<br><small>Red/orange = lower vegetation greenness, green = higher crop vigour. ${escF(j.source||'Sentinel-2 L2A')}</small>`;
+    }catch(e){status.textContent=e.message;}
+    finally{button.disabled=false;}
   });
 
   // Live weather via Open-Meteo, with geolocation requested only after an explicit tap.
@@ -275,18 +453,72 @@
       localStorage.setItem('gs_weather_cache',JSON.stringify({at:j.fetchedAt,source:j.source,data:j.data}));
       const d=j.data,c=d.current||{},day=d.daily||{},hourly=d.hourly||{};const hourStart=Math.max(0,hourly.time?.indexOf(c.time) ?? 0);const next24=hourly.precipitation_probability?.slice(hourStart,hourStart+24) || [];
       const rain24=next24.length?Math.round(next24.reduce((a,b)=>a+(Number(b)||0),0)/next24.length):null; const precip=Number(c.precipitation ?? day.precipitation_probability_max?.[0] ?? 0);
-      $f('liveWeatherStatus').innerHTML=`<div class="tiles"><div class="tile">🌡️ Current temperature<b>${Math.round(c.temperature_2m)}°C</b></div><div class="tile">💧 Humidity<b>${c.relative_humidity_2m ?? 0}%</b></div><div class="tile">🌧️ Rain chance<b>${rain24 ?? precip ?? 0}%</b></div></div>`;
-      $f('irRain').value=rain24??precip??0;$f('rain').value=precip??0;$f('feed').value='1';const demoOption=$f('feed').querySelector('option[value="1"]');if(demoOption)demoOption.textContent='Live forecast from Open-Meteo';
+      const rainPct=Math.max(0,Math.min(100,rain24??precip??0));
+      window.GS_LIVE_WEATHER={current:c,daily:day,hourly,rainChance:rainPct,fetchedAt:j.fetchedAt||new Date().toISOString()};
+      const rainBox=$f('rain'); if(rainBox)rainBox.value=rainPct;
+      const irRainBox=$f('irRain'); if(irRainBox)irRainBox.value=rainPct;
+      const feedSel=$f('feed'); if(feedSel){feedSel.value='1';const liveOpt=feedSel.querySelector('option[value="1"]');if(liveOpt)liveOpt.textContent='Live forecast from Open-Meteo';}
+      if(typeof render==='function') render();
+      if(wx)wx.innerHTML=`<div class="tiles"><div class="tile">🌡️ Current temperature<b>${Math.round(c.temperature_2m)}°C</b></div><div class="tile">💧 Humidity<b>${c.relative_humidity_2m ?? 0}%</b></div><div class="tile">🌧️ Rain chance next 24 h<b>${rainPct}%</b></div></div><p class="note">${g.label?escF(g.label)+' · ':''}Source: Open-Meteo · fetched ${new Date(j.fetchedAt||Date.now()).toLocaleString()} · coordinates ${Number(g.lat).toFixed(3)}, ${Number(g.lon).toFixed(3)}</p>`;
       const top=document.querySelector('.top-weather');if(top)top.innerHTML=`🌤️ <b>${Math.round(c.temperature_2m)}°C</b><small>Live · Open-Meteo</small>`;
-    }catch(e){if(wx){try{const cached=JSON.parse(localStorage.getItem('gs_weather_cache')||'null');if(cached?.data){const c=cached.data.current||{},age=cached.fetchedAt||cached.at;wx.innerHTML=`<p><b>Using last saved forecast.</b> (updated ${new Date(age).toLocaleString()})</p>`;}else wx.textContent='Weather is currently unavailable. Try again later.';}catch(_){wx.textContent='Weather is currently unavailable. Try again later.';}}}
+    }catch(e){
+      const box=$f('liveWeatherStatus');
+      let cached=null;try{cached=JSON.parse(localStorage.getItem('gs_weather_cache')||'null');}catch(_){cached=null;}
+      if(box&&cached?.data){const c=cached.data.current||{};box.innerHTML=`<b>Live weather is unreachable right now.</b> Last saved forecast: ${Math.round(c.temperature_2m)}°C · ${c.relative_humidity_2m ?? 0}% humidity, saved ${new Date(cached.at||cached.fetchedAt).toLocaleString()}.`;}
+      else if(box)box.textContent='Weather is currently unavailable ('+e.message+'). Try again later.';
+    }
   }
   const weatherCard=document.querySelector('#weather .card');
+  // The control lives in index.html now, so it is visible even before this file runs.
   if(weatherCard && !$f('liveWeatherCard')){
-    const card=document.createElement('div');card.id='liveWeatherCard';card.className='task';card.innerHTML='<h3>🌍 Live local forecast</h3><p class="note">Uses your location only when you request it. No location is sent automatically.</p>';
+    const card=document.createElement('div');card.id='liveWeatherCard';card.className='task';
+    card.innerHTML='<h3>🌍 Local weather data</h3><p class="note">Open-Meteo forecast for your field, with no account or key. Your location is requested only when you press a button, or reused from the place you already saved on this device.</p>'
+      +'<div class="wx-actions"><button class="btn primary" id="wxLocate" type="button">📍 Use my location</button><button class="btn" id="wxRefresh" type="button">↻ Refresh</button><button class="btn" id="wxClear" type="button">🗑 Forget saved place</button></div>'
+      +'<div class="wx-search"><input id="wxPlace" type="search" placeholder="Or type your village, town or district" aria-label="Village, town or district"><button class="btn" id="wxSearchBtn" type="button">Search place</button></div>'
+      +'<div id="liveWeatherStatus" class="status" aria-live="polite">No forecast loaded yet.</div>';
     weatherCard.appendChild(card);
   }
-  $f('wxLocate')?.addEventListener('click',async()=>{try{const g=await requestGeo();saveGeo(g);await loadWeatherAt(g);}catch(e){$f('liveWeatherStatus').textContent=e.message;}});
-  const oldGeo=readGeo(); if(oldGeo) { /* do not automatically re-request or transmit a saved location */ }
+  function sayWeather(message){
+    const box=$f('liveWeatherStatus');
+    if(!box) return;
+    box.innerHTML=message;
+  }
+  async function locateByPlace(name){
+    const q=String(name||'').trim();
+    if(!q){sayWeather('Type a village, town or district first.');$f('wxPlace')?.focus();return;}
+    sayWeather('Searching for “'+escF(q)+'”…', true);
+    try{
+      const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=en&format=json');
+      const j=await r.json().catch(()=>({}));
+      const hit=(j.results||[])[0];
+      if(!hit) throw new Error('No place called “'+q+'” was found. Try the nearest town or district name.');
+      const label=[hit.name,hit.admin1,hit.country].filter(Boolean).slice(0,2).join(', ');
+      const g={lat:hit.latitude,lon:hit.longitude,label};
+      saveGeo(g);
+      if($f('wxPlace'))$f('wxPlace').value=hit.name||q;
+      await loadWeatherAt(g);
+    }catch(e){sayWeather(escF((e&&e.message)||'Could not find that place.'));}
+  }
+  async function weatherFromSavedOrAsk(){
+    const saved=readGeo();
+    if(saved&&Number.isFinite(saved.lat)&&Number.isFinite(saved.lon)){await loadWeatherAt(saved);return;}
+    sayWeather('No forecast loaded yet. Tap “Use my location”, or search your village.');
+  }
+  async function useMyLocation(){
+    try{const g=await requestGeo();saveGeo(g);await loadWeatherAt(g);}
+    catch(e){sayWeather(escF(e.message));}
+  }
+  window.GS_loadWeather=async()=>{
+    const saved=readGeo();
+    if(saved&&Number.isFinite(saved.lat)&&Number.isFinite(saved.lon)){await loadWeatherAt(saved);return;}
+    const g=await requestGeo();saveGeo(g);await loadWeatherAt(g);
+  };
+  $f('wxLocate')?.addEventListener('click',useMyLocation);
+  $f('wxSearchBtn')?.addEventListener('click',()=>locateByPlace($f('wxPlace')?.value));
+  $f('wxPlace')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();locateByPlace(e.target.value);}});
+  $f('wxClear')?.addEventListener('click',()=>{try{localStorage.removeItem('gs_geo');localStorage.removeItem('gs_weather_cache');}catch(_){}$f('wxPlace')&&($f('wxPlace').value='');sayWeather('Saved place forgotten. Use my location or search again to load a forecast.');});
+  $f('wxRefresh')?.addEventListener('click',async()=>{const saved=readGeo();if(!saved){sayWeather('Load the forecast once with your location or a place name first; Refresh then reuses it.');return;}await loadWeatherAt(saved);});
+  weatherFromSavedOrAsk();
 
   // Live mandi prices from a keyless AGMARKNET mirror: no API key and no server route required.
   const MANDI_BASE = 'https://mandi-api.onrender.com/v1';
@@ -561,13 +793,8 @@
 
   const autoKey='gs_pragati_auto_speak';if($f('pragatiAutoSpeak')){$f('pragatiAutoSpeak').checked=localStorage.getItem(autoKey)==='1';$f('pragatiAutoSpeak')?.addEventListener('change',e=>localStorage.setItem(autoKey,e.target.checked?'1':'0'));}
 
-  if (Recognition) {
-    if (micButton) {
-      micButton.style.display = '';
-      micButton.title = 'Speak in your selected language';
-      micButton.addEventListener('click', () => startListeningFor(voiceLangSel?.value || getLang()));
-    }
-  }
+  // The chat microphone is already wired above; latching a second listener here
+  // started two recognisers from one tap and made voice input fail.
 
   // Crop Doctor tab: the same AI photo check, inside the tab instead of a separate screen.
   (function cropDoctorPhoto(){
