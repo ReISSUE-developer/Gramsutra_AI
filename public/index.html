@@ -549,11 +549,11 @@ html[data-theme="light"] #nav button:not([aria-selected="true"]):hover{backgroun
 html:not([data-theme="light"]) #nav button:not([aria-selected="true"]):hover{background:#14263a!important;border-color:#2b4258!important}
 
 /* --- Home map: readable start view, themed map chrome, chips that never overlap --- */
-#home .map-panel{background:#0c1a15!important;border:1px solid #2a4152!important}
+#home .map-panel{background:#dbe4ec!important;border:1px solid #2a4152!important}
 #homeMap{background:#0c1a15!important}
 #homeMap .leaflet-tile{background:#0c1a15!important;mix-blend-mode:normal!important}
 #home .map-panel .map-label{top:14px!important;left:14px!important;max-width:calc(100% - 78px)!important;padding:8px 12px!important;border-radius:12px!important;background:#0b1425e6!important;color:#f2f8ff!important;border:1px solid #33495f!important;font-size:13px!important;font-weight:700!important;line-height:1.3!important}
-#home .map-panel .map-note{left:14px!important;right:64px!important;top:66px!important;bottom:auto!important;max-width:none!important;padding:8px 11px!important;border-radius:12px!important;background:#0b1425d9!important;color:#d7e5f3!important;border:1px solid #33495f!important;font-size:11.5px!important;line-height:1.35!important}
+#home .map-panel .map-note{left:14px!important;right:auto!important;top:auto!important;bottom:38px!important;max-width:calc(100% - 196px)!important;padding:6px 10px!important;border-radius:10px!important;background:#0b1425cc!important;color:#d7e5f3!important;border:1px solid #33495f!important;font-size:11px!important;line-height:1.3!important;backdrop-filter:blur(4px)}
 #homeLocate{left:auto!important;right:14px!important;bottom:38px!important;z-index:8!important;padding:9px 14px!important;border-radius:12px!important;background:#0f9d63!important;color:#fff!important;border:1px solid #34d399!important;font-weight:800!important;font-size:13px!important;box-shadow:0 6px 18px #0006!important}
 #homeMap .leaflet-top.leaflet-right{top:14px!important;right:14px!important}
 #homeMap .leaflet-control-zoom{border:0!important;box-shadow:0 6px 16px #0006!important;background:transparent!important}
@@ -561,10 +561,11 @@ html:not([data-theme="light"]) #nav button:not([aria-selected="true"]):hover{bac
 #homeMap .leaflet-control-zoom a+a{margin-top:4px!important;border-radius:10px!important}
 #homeMap .leaflet-control-attribution{background:#0b1425c9!important;color:#9fb6cc!important;font-size:9.5px!important;padding:1px 6px!important;border-radius:8px 0 0 0!important}
 #homeMap .leaflet-control-attribution a{color:#63e0ae!important}
-@media(max-width:720px){#home .map-panel{height:340px!important;min-height:340px!important}#home .map-panel .map-note{font-size:11px!important}}
+@media(max-width:720px){#home .map-panel{height:340px!important;min-height:340px!important}#home .map-panel .map-note{bottom:92px!important;max-width:calc(100% - 28px)!important;font-size:11px!important}#homeLocate{right:88px!important;bottom:44px!important}}
 html[data-theme="light"] #homeMap .leaflet-control-zoom a{background:#fff!important;color:#172334!important;border-color:#c9d6e4!important}
 html[data-theme="light"] #homeMap .leaflet-control-attribution{background:#ffffffd9!important;color:#42586e!important}
 html[data-theme="light"] #home .map-panel .map-label,html[data-theme="light"] #home .map-panel .map-note{background:#fffffff0!important;color:#12212f!important;border-color:#cfdcea!important}
+html[data-theme="light"] #home .map-panel{background:#dbe4ec!important}html[data-theme="light"] #homeMap{background:#dbe4ec!important}html[data-theme="light"] #homeMap .leaflet-tile{background:#dbe4ec!important}
 
 /* --- Crop Doctor: the crop photo check lives inside the tab --- */
 #cdCard .camrow .btn{min-height:50px!important;font-size:14px!important;font-weight:800!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;color:#fff!important}
@@ -656,7 +657,7 @@ html[data-theme="light"] #msgs .msg.bot code{background:#e3eef8!important;color:
   <div class="greet" id="greet"></div>
   <div id="hero"></div><div id="banner"></div>
   <div class="dash-map-layout">
-    <div class="map-panel"><div id="homeMap"></div><div class="map-label">📍 <span id="map-village">Your village · Field health</span></div><div class="map-note">Live satellite imagery · tap the button to find your field</div><button id="homeLocate" type="button">📍 Find my field</button></div>
+    <div class="map-panel"><div id="homeMap"></div><div class="map-label">📍 <span id="map-village">Your village · Field health</span></div><div class="map-note">Live Esri imagery · draw a field in Crop health for NDVI</div><button id="homeLocate" type="button">📍 Find my field</button></div>
     <aside class="condition-panel"><h2>🌿 Farm condition <span style="float:right;color:#0a9d3b;font-size:13px">● Demo</span></h2>
       <div class="condition-row"><i class="dot" style="background:#ff493e"></i> Poor condition <b>12%</b></div>
       <div class="condition-row"><i class="dot" style="background:#ff8a36"></i> Needs attention <b>28%</b></div>
@@ -739,7 +740,7 @@ html[data-theme="light"] #msgs .msg.bot code{background:#e3eef8!important;color:
     </div><div id="bout" style="margin-top:10px"></div></div>
 </section>
 <section id="hub">
- <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div><p class="note" id="gsBuildLine" style="margin-top:14px;font-size:11.5px">Build 2026-12-04 · crop health: keyless Sentinel-2 NDVI · weather: Open-Meteo · answers: Markdown</p></div>
+ <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div><p class="note" id="gsBuildLine" style="margin-top:14px;font-size:11.5px">Build 2026-12-04-2 · crop health: keyless Sentinel-2 NDVI · weather: Open-Meteo · answers: Markdown</p></div>
 </section>
 
 <section id="sat"><div class="card"><h2>🛰️ Satellite map</h2>
@@ -1218,7 +1219,7 @@ $('quick').innerHTML=QA.map(q=>`<button data-go="${q[0]}"><span>${q[1]}</span>${
 function renderHome2(){
  const feed=$('feed').value=='1',rain=+$('rain').value,stage=$('stage').value,b=best(),hot=feed&&rain>=70;
  $('map-village').textContent=(PROF.village||'Your village')+' · Field health';
- const insight=!feed?'Live forecast not loaded. Choose Weather and request a local forecast.':window.GS_LIVE_WEATHER?(hot?'The live forecast indicates elevated rain probability. Inspect drainage and verify crop conditions in the field.':'Live weather is loaded. Check soil moisture and crop condition before scheduling work.'):(hot&&stage==='mature'?'Demo only: high rain input plus the selected example crop stage activates the harvest scenario.':hot?'Demo only: high rain input activates the drainage scenario.':'Use the live weather and your own crop records for farm-specific guidance.');
+ const insight=window.GS_LIVE_WEATHER?(hot?'The live forecast indicates elevated rain probability. Inspect drainage and verify crop conditions in the field.':'Live weather is loaded for '+((window.GS_LIVE_WEATHER.place&&window.GS_LIVE_WEATHER.place.label)||'your field')+'. Check soil moisture and crop condition before scheduling work.'):!feed?'Live forecast not loaded. Open Weather and load a local forecast.':(hot&&stage==='mature'?'Demo only: high rain input plus the selected example crop stage activates the harvest scenario.':hot?'Demo only: high rain input activates the drainage scenario.':'Use the live weather and your own crop records for farm-specific guidance.');
  $('insight-text').textContent=insight;
  const live=window.GS_LIVE_WEATHER, moisture=Number($('irMoisture')?.value);
  $('metric-row').innerHTML=`<div class="metric"><small>🌱 Total land</small><strong>Not set</strong><small>Add your real plot area</small></div><div class="metric"><small>🌾 Current crop</small><strong>Not set</strong><small>Update your farm profile</small></div><div class="metric"><small>💧 Soil moisture</small><strong>Not measured</strong><small>No sensor connected</small></div><div class="metric"><small>🌡️ Temperature</small><strong>${live?Math.round(live.current.temperature_2m)+'°C':'—'}</strong><small>${live?'Live local reading':'Load live weather'}</small></div><div class="metric"><small>🌧️ Rain forecast</small><strong>${live?rain+'%':'—'}</strong><small>${live?'Today · Open-Meteo':'Not loaded'}</small></div><div class="metric"><small>💰 Market rates</small><strong>Live mandi</strong><small>Open Market Rates to check</small></div>`;
@@ -1277,8 +1278,15 @@ function homeMapInit(){if(window.hmap||!window.L||!$('homeMap'))return;
  let g=null;try{g=JSON.parse(localStorage.getItem('gs_geo')||'null')}catch(_){g=null}
  const hasGeo=!!(g&&isFinite(g.lat)&&isFinite(g.lon));
  window.hmap=L.map('homeMap',{zoomControl:false,minZoom:3,worldCopyJump:true}).setView(hasGeo?[g.lat,g.lon]:[22.6,79.4],hasGeo?13:4);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(hmap);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85,attribution:'Labels © Esri'}).addTo(hmap);
+ // Esri has no imagery past zoom 17 over most of India; asking for 18/19 returns the grey
+ // "Map data not yet available" placeholder, which looked like a broken black map.
+ // maxNativeZoom keeps the deepest real imagery and scales it up instead.
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,detectRetry:true,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(hmap);
+ // Esri's Reference overlays (boundaries/places, transportation) are not transparent over
+ // rural India: they paint a pale wash that hides the imagery, which looked like a broken
+ // white/black map. The field-health map never had one, so Home now matches it: imagery only,
+ // with the place name kept in the label chip above.
+
  L.control.zoom({position:'topright'}).addTo(hmap);
  if(hasGeo)window.hmark=L.circleMarker([g.lat,g.lon],{radius:8,color:'#fff',weight:3,fillColor:'#10b981',fillOpacity:1}).addTo(hmap);
  // The map is often created while #home is hidden (deep links, other tabs), which leaves
@@ -1290,7 +1298,11 @@ function homeMapInit(){if(window.hmap||!window.L||!$('homeMap'))return;
  if(window.ResizeObserver&&!window.__hmapRO){window.__hmapRO=new ResizeObserver(()=>{const c=$('homeMap');if(c&&c.clientWidth&&c.clientHeight)fix()});window.__hmapRO.observe($('homeMap'))}
 }
 
-function homeLocate(){if(!window.hmap||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];hmap.setView(ll,17);try{localStorage.setItem('gs_geo',JSON.stringify({lat:ll[0],lon:ll[1],savedAt:new Date().toISOString()}))}catch(_){}if(window.hmark)hmark.remove();window.hmark=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#ff3b5c',fillOpacity:1}).addTo(hmap)},()=>{},{enableHighAccuracy:true,timeout:15000})}
+function homeLocate(){const note=t=>{const n=document.querySelector('#home .map-note');if(n)n.textContent=t};
+ if(!window.hmap){note('The map is still loading. Try again in a moment.');return}
+ if(!navigator.geolocation){note('This browser cannot share a location. Search your village in Weather instead.');return}
+ note('Finding your location… allow the location prompt if your browser shows one.');
+ navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];hmap.setView(ll,17);try{localStorage.setItem('gs_geo',JSON.stringify({lat:ll[0],lon:ll[1],savedAt:new Date().toISOString()}))}catch(_){}if(window.hmark)hmark.remove();window.hmark=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#ff3b5c',fillOpacity:1}).addTo(hmap);const l=$('map-village');if(l)l.textContent='Your location · Field health';note('Centred on your location · open Crop health to draw this field and read its NDVI.');},err=>{note(err&&err.code===1?'Location is blocked. Allow location access for this site, or search your village in Weather.':'Could not get a location fix. Open Weather and search your village instead.');},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})}
 $('homeLocate').onclick=homeLocate;
 (function(){if(!document.getElementById('leaflet-css')){const c=document.createElement('link');c.id='leaflet-css';c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);const s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';document.head.appendChild(s)}
  const t=setInterval(()=>{if(window.L){clearInterval(t);homeMapInit()}},300);setTimeout(()=>clearInterval(t),20000)})();
