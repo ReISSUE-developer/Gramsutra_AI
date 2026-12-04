@@ -374,7 +374,7 @@
   function initMap(){
     if(!window.L || fmap) return;
     const g=readGeo(); fmap=L.map('fieldMap',{zoomControl:true}).setView(g?[g.lat,g.lon]:[22.9,78.5],g?14:5);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri and contributors'}).addTo(fmap);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,detectRetry:true,attribution:'Imagery © Esri and contributors'}).addTo(fmap);
     try { fieldPoints=JSON.parse(localStorage.getItem(FIELD_KEY)||'[]'); } catch(_){fieldPoints=[];}
     fieldRenderPoints();
     fmap.on('click', e=>{fieldPoints.push([e.latlng.lat,e.latlng.lng]);fieldRenderPoints();});
@@ -840,7 +840,6 @@
   if(baseShow){show=function(id){baseShow(id);if(id==='fieldhealth')setTimeout(loadLeaflet,140);if(id==='marketplace')loadListings();if(id==='market')mandiBoot();};}
 
   // Useful status hints and avoid presenting the illustrative dashboard values as live.
-  const demoNote=document.querySelector('#home .map-note');if(demoNote)demoNote.textContent='Illustrative preview · draw your field under Live satellite health to analyse it';
   if($f('top-village') && typeof PROF!=='undefined' && PROF.village)$f('top-village').textContent=PROF.village;
   const hash=location.hash.slice(1);if(extraModules.some(m=>m[0]===hash)){show(hash);if(hash==='fieldhealth')setTimeout(loadLeaflet,150);}
 })();
