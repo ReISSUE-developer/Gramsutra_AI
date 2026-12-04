@@ -24,6 +24,9 @@ const path = require('path');
 
 const PORT = process.env.PORT || 3000;
 const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+// Bumped with every shipped build. /api/health reports it, so it is obvious which version
+// a host is actually running (an old deploy keeps answering with the old routes).
+const BUILD = '2026-12-04';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -145,24 +148,56 @@ http.createServer(async (req, res) => {
       return json(res, 200, { text, model, provider: groqKey ? 'Groq Vision' : 'Google Gemini', advisory: 'AI suggestions are not a confirmed diagnosis. Verify with a local KVK or agriculture officer before treatment.' });
     } catch (e) { const timeout = e.name === 'TimeoutError' || e.name === 'AbortError'; return json(res, timeout ? 504 : 502, { error: timeout ? 'AI took too long to analyse the image. Please try again.' : 'Could not process the crop image: ' + e.message }); }
   }
+  // Crop-health NDVI without any account: newest low-cloud Sentinel-2 L2A scene from the keyless
+  // Earth Search catalogue, rendered as a greyscale NDVI raster by the public TiTiler service.
+  // The browser colours the raster and reads mean NDVI from it.
   if (req.method === 'POST' && parsedUrl.pathname === '/api/satellite/ndvi') {
-    const clientId = process.env.SENTINELHUB_CLIENT_ID, clientSecret = process.env.SENTINELHUB_CLIENT_SECRET;
-    if (!clientId || !clientSecret) return json(res, 503, { error: 'Live crop-health imagery needs Sentinel Hub client credentials configured on the server.' });
     if (limited(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many satellite-analysis requests. Please try later.' });
     try {
-      const body = JSON.parse(await readBody(req, 100000)); const coords = body.geometry?.coordinates?.[0];
+      const body = JSON.parse(await readBody(req, 100000));
+      const coords = body.geometry?.coordinates?.[0];
       if (!Array.isArray(coords) || coords.length < 4 || coords.length > 200) return json(res, 400, { error: 'Draw a field boundary with at least three points first.' });
       for (const pair of coords) if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite) || Math.abs(pair[0]) > 180 || Math.abs(pair[1]) > 90) return json(res, 400, { error: 'Invalid field boundary coordinates.' });
-      const lons=coords.map(p=>p[0]), lats=coords.map(p=>p[1]);
-      if (Math.max(...lons)-Math.min(...lons) > 0.25 || Math.max(...lats)-Math.min(...lats) > 0.25) return json(res, 400, { error: 'For performance and cost control, analyse a single field boundary no larger than about 25 km across.' });
-      const tokenRes = await fetch('https://services.sentinel-hub.com/auth/realms/main/protocol/openid-connect/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }) });
-      const tokenData = await tokenRes.json(); if (!tokenRes.ok) throw new Error('Sentinel Hub authentication failed: ' + (tokenData.error_description || tokenRes.status));
-      const to = new Date().toISOString(), from = new Date(Date.now() - 45*86400000).toISOString();
-      const evalscript = `//VERSION=3\nfunction setup(){return {input:[{bands:["B04","B08"],units:"REFLECTANCE"}],output:{bands:4,sampleType:"UINT8"}};}\nfunction evaluatePixel(s){let d=s.B08+s.B04;if(d<=0)return [0,0,0,0];let n=(s.B08-s.B04)/d;if(n<0.15)return [210,45,45,210];if(n<0.30)return [239,130,40,210];if(n<0.45)return [238,207,55,210];if(n<0.60)return [143,190,72,210];return [28,145,67,210];}`;
-      const processRes = await fetch('https://services.sentinel-hub.com/api/v1/process', { method: 'POST', headers: { authorization: 'Bearer ' + tokenData.access_token, 'content-type': 'application/json', accept: 'image/png' }, body: JSON.stringify({ input: { bounds: { geometry: { type: 'Polygon', coordinates: [coords] }, properties: { crs: 'http://www.opengis.net/def/crs/OGC/1.3/CRS84' } }, data: [{ type: 'sentinel-2-l2a', dataFilter: { timeRange: { from, to }, maxCloudCoverage: 35, mosaickingOrder: 'leastCC' } }] }, output: { width: 512, height: 512, responses: [{ identifier: 'default', format: { type: 'image/png' } }] }, evalscript }) });
-      if (!processRes.ok) { const msg = await processRes.text(); throw new Error('Sentinel Hub imagery unavailable: ' + msg.slice(0, 500)); }
-      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-imagery-source': 'Sentinel-2 L2A / Sentinel Hub', 'x-analysis-window': '45 days' }); return res.end(Buffer.from(await processRes.arrayBuffer()));
-    } catch (e) { return json(res, 502, { error: e.message }); }
+      const lons = coords.map(p => p[0]), lats = coords.map(p => p[1]);
+      const bbox = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)].map(n => Number(n.toFixed(6)));
+      if (bbox[2] - bbox[0] > 0.25 || bbox[3] - bbox[1] > 0.25) return json(res, 400, { error: 'Analyse a single field boundary no larger than about 25 km across.' });
+      if (bbox[2] - bbox[0] < 0.0003 || bbox[3] - bbox[1] < 0.0003) return json(res, 400, { error: 'That boundary is smaller than a few Sentinel-2 pixels. Draw a slightly wider outline (about 100 m across).' });
+
+      const from = new Date(Date.now() - 60 * 86400000).toISOString();
+      const to = new Date(Date.now() + 86400000).toISOString();
+      const search = await fetch('https://earth-search.aws.element84.com/v1/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ collections: ['sentinel-2-l2a'], bbox, datetime: from + '/' + to, limit: 20, query: { 'eo:cloud_cover': { lt: 60 } }, sortby: [{ field: 'properties.datetime', direction: 'desc' }] }),
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!search.ok) throw new Error('the Sentinel-2 catalogue returned ' + search.status);
+      const scenes = (await search.json()).features || [];
+      if (!scenes.length) return json(res, 404, { error: 'No Sentinel-2 scene with less than 45% cloud covers this field in the last 60 days. Try again after the next overpass.' });
+      // Prefer the newest scene that is still mostly clear, otherwise the newest available.
+      const scene = scenes.find(x => Number(x.properties?.['eo:cloud_cover'] ?? 100) < 25) || scenes[0];
+      const itemUrl = scene.links?.find(l => l.rel === 'self')?.href || ('https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/' + encodeURIComponent(scene.id));
+
+      const ndviQuery = 'url=' + encodeURIComponent(itemUrl)
+        + '&assets=red&assets=nir&asset_as_band=true'
+        + '&expression=' + encodeURIComponent('(b2-b1)/(b2+b1)')
+        + '&rescale=' + encodeURIComponent('-0.1,0.9') + '&max_size=512';
+      const img = await fetch('https://titiler.xyz/stac/bbox/' + bbox.join(',') + '.png?' + ndviQuery, { headers: { accept: 'image/png' }, signal: AbortSignal.timeout(45000) });
+      if (!img.ok) { const detail = (await img.text().catch(() => '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220); throw new Error('the NDVI renderer returned ' + img.status + (detail ? ' (' + detail + ')' : '')); }
+      const png = Buffer.from(await img.arrayBuffer());
+      if (!png.length || png.length > 6_000_000) throw new Error('the NDVI renderer returned an unusable image');
+      return json(res, 200, {
+        ok: true,
+        bbox,
+        scene: { id: scene.id, acquired: scene.properties?.datetime || null, cloudCover: scene.properties?.['eo:cloud_cover'] ?? null, platform: scene.properties?.platform || 'sentinel-2' },
+        source: 'Copernicus Sentinel-2 L2A · Earth Search catalogue · NDVI raster by TiTiler (no account or key required)',
+        legend: { poor: 0.15, stressed: 0.30, moderate: 0.45, healthy: 0.60 },
+        image: 'data:image/png;base64,' + png.toString('base64')
+      });
+    } catch (e) {
+      const timeout = e.name === 'TimeoutError' || e.name === 'AbortError';
+      return json(res, timeout ? 504 : 502, { error: timeout ? 'The satellite service took too long to answer. Please try again.' : 'Crop-health imagery is unavailable right now: ' + e.message + '.' });
+    }
   }
   if (req.method === 'POST' && parsedUrl.pathname === '/api/account/delete') {
     const base = process.env.SUPABASE_URL, svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -184,6 +219,8 @@ http.createServer(async (req, res) => {
     return json(res, 200, {
       ok: true,
       service: 'GramSutra API',
+      build: BUILD,
+      ndvi: 'keyless Sentinel-2 L2A (Earth Search catalogue + TiTiler) — no Sentinel Hub credentials',
       chatConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
       provider: chatProvider,
       model: process.env.GROQ_API_KEY ? GROQ_MODEL : (process.env.GEMINI_API_KEY ? GEMINI_MODEL : null),
@@ -294,7 +331,7 @@ http.createServer(async (req, res) => {
           } else if (typeof source === 'string' && source.trim()) messages.push({ role: message.role === 'assistant' ? 'assistant' : 'user', content: source });
         }
         const tools = Array.isArray(payload.tools) ? payload.tools.filter(t => t && t.name).map(t => ({ type: 'function', function: { name: String(t.name), description: String(t.description || ''), parameters: t.input_schema || { type: 'object', properties: {} } } })) : [];
-        const requestBody = { model, messages, temperature: 0.25, max_completion_tokens: 1200, ...(tools.length ? { tools, tool_choice: 'auto' } : {}) };
+        const requestBody = { model, messages, temperature: 0.4, max_completion_tokens: 4096, ...(tools.length ? { tools, tool_choice: 'auto' } : {}) };
         const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groqKey }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(90000) });
         const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) || 'Groq returned an unreadable response.' } }; }
         if (!upstream.ok) { const message = groqErrorMessage(upstream.status, data); console.error('Groq chat API error', upstream.status, data?.error?.message || raw.slice(0, 300)); return json(res, upstream.status, { error: message, providerStatus: upstream.status, model }); }
@@ -324,7 +361,7 @@ http.createServer(async (req, res) => {
         if (parts.length) contents.push({ role, parts });
       }
       const tools = Array.isArray(payload.tools) ? payload.tools.filter(t => t && t.name).map(t => ({ name: String(t.name), description: String(t.description || ''), parameters: t.input_schema || { type: 'object', properties: {} } })) : [];
-      const requestBody = { systemInstruction: { parts: [{ text: String(payload.system || '') }] }, contents, generationConfig: { maxOutputTokens: 1200 }, ...(tools.length ? { tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: 'AUTO' } } } : {}) };
+      const requestBody = { systemInstruction: { parts: [{ text: String(payload.system || '') }] }, contents, generationConfig: { maxOutputTokens: 4096, temperature: 0.4 }, ...(tools.length ? { tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: 'AUTO' } } } : {}) };
       const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
       const upstream = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(90000) });
       const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) || 'Gemini returned an unreadable response.' } }; }
@@ -341,9 +378,12 @@ http.createServer(async (req, res) => {
     }
   }
 
-  const file = req.url === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0]);
+  const cleanPath = decodeURIComponent(req.url.split('?')[0]);
+  const file = cleanPath === '/' ? '/index.html' : cleanPath;
   const full = path.normalize(path.join(PUBLIC, file));
   if (!full.startsWith(PUBLIC) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(full)] || 'application/octet-stream' });
+  const ext = path.extname(full);
+  const shellFile = /^(?:\.html|\.js|\.webmanifest|\.json)$/i.test(ext);
+  res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': shellFile ? 'no-cache' : 'public, max-age=86400' });
   fs.createReadStream(full).pipe(res);
 }).listen(PORT, '0.0.0.0', () => console.log('GramSutra AI listening on port ' + PORT));
