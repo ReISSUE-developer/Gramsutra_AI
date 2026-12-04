@@ -740,7 +740,7 @@ html[data-theme="light"] #msgs .msg.bot code{background:#e3eef8!important;color:
     </div><div id="bout" style="margin-top:10px"></div></div>
 </section>
 <section id="hub">
- <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div><p class="note" id="gsBuildLine" style="margin-top:14px;font-size:11.5px">Build 2026-12-04-2 · crop health: keyless Sentinel-2 NDVI · weather: Open-Meteo · answers: Markdown</p></div>
+ <div class="card"><h2>🧰 All features</h2><p class="note">Tap a tile to open a tool. Live services show their source and require setup where noted; demo content is labelled.</p><div class="hub" id="modgrid"></div><p class="note" id="gsBuildLine" style="margin-top:14px;font-size:11.5px">Build 2026-12-04-3 · crop health: keyless Sentinel-2 NDVI · weather: Open-Meteo · answers: Markdown</p></div>
 </section>
 
 <section id="sat"><div class="card"><h2>🛰️ Satellite map</h2>
@@ -1204,7 +1204,7 @@ function renderTop(){const b=$('pbtn');if(PROF.name){b.innerHTML='<b>'+esc(PROF.
 function openM(v){$('modal').hidden=false;$('lv').hidden=v!='login';$('pv2').hidden=v!='prof'}
 const closeM=()=>{$('modal').hidden=true};
 function showLogin(){$('pn').value=PROF.name||'';$('pm').value=PROF.phone||'';$('pv').value=PROF.village||'Rampur';$('pr').value=PROF.role||'Farmer';$('pl').value=PROF.lang||'English';$('pCrop').value=PROF.crop||'';$('pSize').value=PROF.farmArea||'';$('pSoil').value=PROF.soil||'';$('pIrrigation').value=PROF.irrigation||'';$('pGoal').value=PROF.goal||'';$('perr').textContent='';$('mt').textContent=PROF.name?'Edit your profile':'Welcome to GramSutra';$('psave').textContent=PROF.name?'Save':'Login';openM('login');setTimeout(()=>$('pn').focus(),50)}
-function showProfile(){$('pinfo').innerHTML=`<p><b>${esc(PROF.name)}</b></p><p>${esc(PROF.role)}, ${esc(PROF.village)}</p><p>Mobile: ${esc(PROF.phone)}</p><p>Language: ${esc(PROF.lang)}</p><p>Crop: ${esc(PROF.crop||'Not set')}</p><p>Farm area: ${esc(PROF.farmArea||'Not set')} acres</p><p>Soil: ${esc(PROF.soil||'Not set')}</p><p>Irrigation: ${esc(PROF.irrigation||'Not set')}</p><p>Priority: ${esc(PROF.goal||'Not set')}</p>`;openM('prof')}
+function showProfile(){$('pinfo').innerHTML=`<p><b>${esc(PROF.name)}</b></p><p>${esc(PROF.role)}, ${esc(PROF.village)}</p><p>Mobile: ${esc(PROF.phone)}</p><p><label for="gsProfileLang" style="display:inline;font-weight:700;margin:0">Language</label> <select id="gsProfileLang" translate="no"></select></p><p>Crop: ${esc(PROF.crop||'Not set')}</p><p>Farm area: ${esc(PROF.farmArea||'Not set')} acres</p><p>Soil: ${esc(PROF.soil||'Not set')}</p><p>Irrigation: ${esc(PROF.irrigation||'Not set')}</p><p>Priority: ${esc(PROF.goal||'Not set')}</p>`;openM('prof')}
 function saveProf(){try{localStorage.setItem('gs_profile',JSON.stringify(PROF))}catch(e){}}
 $('psave').onclick=()=>{const n=$('pn').value.trim(),m=$('pm').value.trim();if(!n){$('perr').textContent='Please enter your name.';return}if(!/^[6-9]\d{9}$/.test(m)){$('perr').textContent='Enter a 10-digit mobile number.';return}PROF={name:n,phone:m,village:$('pv').value.trim()||'Rampur',role:$('pr').value,lang:$('pl').value,crop:$('pCrop').value.trim(),farmArea:$('pSize').value.trim(),soil:$('pSoil').value,irrigation:$('pIrrigation').value,goal:$('pGoal').value};saveProf();renderTop();render();closeM()};
 $('pguest').onclick=closeM;$('pclose').onclick=closeM;$('pedit').onclick=showLogin;
@@ -1446,6 +1446,206 @@ const themeBtn=document.getElementById('themeToggle');
 function applyGramTheme(mode){document.documentElement.dataset.theme=mode;try{localStorage.setItem('gs_theme',mode)}catch(e){}if(themeBtn){themeBtn.textContent=mode==='dark'?'☀️ Light':'🌙 Dark';themeBtn.setAttribute('aria-label',mode==='dark'?'Switch to light theme':'Switch to dark theme')}}
 applyGramTheme((()=>{try{return localStorage.getItem('gs_theme')||'dark'}catch(e){return 'dark'}})());
 themeBtn?.addEventListener('click',()=>applyGramTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+</script>
+<script id="gs-i18n-2026">
+/* Interface language: when the farmer picks a language in the profile, the visible
+   interface is translated through POST /api/translate and cached per language in
+   localStorage, so later loads are instant and cost no API calls. Chat answers are
+   already produced in the selected language by the server, so conversation areas,
+   live numbers and map labels are never re-translated. */
+(function(){
+'use strict';
+var CODES={English:'en-IN',Hindi:'hi-IN',Bengali:'bn-IN',Telugu:'te-IN',Marathi:'mr-IN',Tamil:'ta-IN',Gujarati:'gu-IN',Kannada:'kn-IN',Malayalam:'ml-IN',Punjabi:'pa-IN',Odia:'or-IN',Assamese:'as-IN',Urdu:'ur-IN'};
+var ATTRS=['placeholder','title','aria-label','alt'];
+var CACHE_KEY='gs_i18n_v1_';
+var CHUNK=40;
+var SKIP=['#msgs','#chatLog','#cdResult','#hcOut','#diagnoseResult','#fieldHealthStatus','#gsVoiceStatus','#gsBuildLine','#gsI18nToast','#homeMap','#wx','#mout','#buy','#greet','#hero','#banner','#insight-text','#metric-row','#plan','#prog','#liveWeatherStatus','#splash','.leaflet-container','pre','code','script','style','noscript','[data-notranslate]'].join(',');
+var state={lang:'English',cache:{},texts:[],attrs:[],painted:new Set(),paintedAttrs:new Map(),busy:false,queued:false,failed:false,timer:0};
+
+function activeLang(){var l='English';try{if(typeof PROF==='object'&&PROF&&PROF.lang)l=PROF.lang;else l=localStorage.getItem('gs_language')||'English'}catch(e){}return CODES[l]?l:'English'}
+function loadCache(l){try{return JSON.parse(localStorage.getItem(CACHE_KEY+l)||'{}')||{}}catch(e){return{}}}
+function saveCache(){try{if(Object.keys(state.cache).length>1500)return;localStorage.setItem(CACHE_KEY+state.lang,JSON.stringify(state.cache))}catch(e){}}
+
+function toast(msg,stay){
+ var t=document.getElementById('gsI18nToast');
+ if(!t){t=document.createElement('div');t.id='gsI18nToast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');t.setAttribute('data-notranslate','');t.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;background:#0c1728;color:#eaf7f0;border:1px solid #34d399;border-radius:12px;padding:9px 14px;font:600 12.5px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 10px 28px #0008;max-width:min(92vw,420px);text-align:center;pointer-events:none;transition:opacity .25s';document.body.appendChild(t)}
+ t.textContent=msg;t.style.opacity='1';
+ clearTimeout(state.timer);
+ if(!stay)state.timer=setTimeout(function(){t.style.opacity='0'},3200);
+}
+
+function skip(el){try{return !!el.closest(SKIP)}catch(e){return false}}
+function visible(el){
+ var s=el.closest('section');
+ if(s&&!s.classList.contains('on'))return false;
+ if(el.closest('[hidden]'))return false;
+ return true;
+}
+function okText(v){
+ if(!v)return '';
+ var c=v.trim();
+ if(c.length<2||c.length>240)return '';
+ if(!/[A-Za-z]{2}/.test(c))return '';
+ if(!/[A-Za-z]{2}/.test(c.replace(/https?:\/\/\S+/g,'')))return '';
+ return c;
+}
+
+function gather(){
+ var out={texts:[],attrs:[]},body=document.body;
+ if(!body)return out;
+ var w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+  var p=n.parentElement;if(!p)return 2;
+  if(state.painted.has(n))return 2;
+  if(p.tagName==='OPTION'||p.tagName==='SCRIPT'||p.tagName==='STYLE'||p.tagName==='TEXTAREA')return 2;
+  if(!okText(n.nodeValue))return 2;
+  if(skip(p)||!visible(p))return 2;
+  return 1;
+ }});
+ var n;while((n=w.nextNode()))out.texts.push({node:n,core:n.nodeValue.trim()});
+ var els=body.querySelectorAll('[placeholder],[title],[aria-label],[alt]');
+ for(var i=0;i<els.length;i++){
+  var el=els[i];
+  if(skip(el)||!visible(el))continue;
+  var rec=state.paintedAttrs.get(el);
+  for(var a=0;a<ATTRS.length;a++){
+   var at=ATTRS[a];
+   if(!el.hasAttribute(at))continue;
+   if(rec&&rec[at])continue;
+   var c=okText(el.getAttribute(at));
+   if(!c)continue;
+   out.attrs.push({el:el,attr:at,core:c});
+  }
+ }
+ return out;
+}
+
+function applyText(node,tr){
+ var raw=node.nodeValue;
+ var lead=(raw.match(/^\s*/)||[''])[0],trail=(raw.match(/\s*$/)||[''])[0];
+ var val=lead+tr+trail;
+ if(val===raw)return;
+ if(!state.painted.has(node)){state.texts.push({node:node,src:raw});state.painted.add(node)}
+ node.nodeValue=val;
+}
+function applyAttr(el,at,tr){
+ var raw=el.getAttribute(at)||'';
+ if(raw.trim()===tr)return;
+ var rec=state.paintedAttrs.get(el);
+ if(!rec){rec={};state.paintedAttrs.set(el,rec)}
+ if(!rec[at]){state.attrs.push({el:el,attr:at,src:raw});rec[at]=true}
+ el.setAttribute(at,tr);
+}
+function restore(){
+ state.texts.forEach(function(r){try{if(r.node&&r.node.isConnected)r.node.nodeValue=r.src}catch(e){}});
+ state.attrs.forEach(function(r){try{if(r.el&&r.el.isConnected)r.el.setAttribute(r.attr,r.src)}catch(e){}});
+ state.texts=[];state.attrs=[];state.painted=new Set();state.paintedAttrs=new Map();
+}
+function paint(g){
+ var wrote=0;
+ g.texts.forEach(function(it){var tr=state.cache[it.core];if(tr){applyText(it.node,tr);wrote++}});
+ g.attrs.forEach(function(it){var tr=state.cache[it.core];if(tr){applyAttr(it.el,it.attr,tr);wrote++}});
+ return wrote;
+}
+
+function scan(){
+ if(state.lang==='English')return;
+ if(state.busy){state.queued=true;return}
+ var g=gather(),todo=[],seen={};
+ paint(g);
+ g.texts.forEach(function(it){if(!state.cache[it.core]&&!seen[it.core]){seen[it.core]=1;todo.push(it.core)}});
+ g.attrs.forEach(function(it){if(!state.cache[it.core]&&!seen[it.core]){seen[it.core]=1;todo.push(it.core)}});
+ if(!todo.length||state.failed)return;
+ state.busy=true;
+ var total=todo.length,done=0,lang=state.lang;
+ (async function(){
+  try{
+   for(var i=0;i<todo.length;i+=CHUNK){
+    if(lang!==state.lang){state.busy=false;return}
+    var part=todo.slice(i,i+CHUNK);
+    var r=await fetch((window.GRAMSUTRA_API||'')+'/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:lang,texts:part})});
+    var j={};try{j=await r.json()}catch(e){}
+    if(lang!==state.lang){state.busy=false;return}
+    if(!r.ok)throw new Error(j.error||('Translation service error ('+r.status+').'));
+    var t=j.translations;
+    if(!Array.isArray(t)||t.length!==part.length)throw new Error('The translation service returned an incomplete translation. Please try again.');
+    part.forEach(function(s,k){state.cache[s]=String(t[k]||s)});
+    saveCache();
+    paint(gather());
+    done+=part.length;
+    toast('Translating interface · '+done+'/'+total,true);
+   }
+   state.busy=false;
+   toast('Interface translated · '+state.lang);
+   if(state.queued){state.queued=false;setTimeout(scan,200)}
+  }catch(e){
+   state.busy=false;state.queued=false;state.failed=true;
+   var why=String(e&&e.message||e||'');
+   toast((why||'The interface could not be translated.')+' Some labels stay in English; choose the language again to retry.');
+  }
+ })();
+}
+
+function fillSelect(sel,value,skip){
+ if(!sel)return;
+ var names=Object.keys(CODES).filter(function(n){return n!==skip});
+ if(sel.options.length!==names.length)sel.innerHTML=names.map(function(n){return '<option>'+n+'</option>'}).join('');
+ if(value)sel.value=value;
+}
+function selectAll(){
+ var pl=document.getElementById('pl'),ps=document.getElementById('gsProfileLang');
+ fillSelect(pl,state.lang);
+ fillSelect(ps,state.lang);
+}
+function setLanguage(lang,opts){
+ opts=opts||{};
+ lang=CODES[lang]?lang:'English';
+ if(lang===state.lang){if(opts.force)scan();return}
+ restore();
+ state.lang=lang;state.failed=false;
+ state.cache=loadCache(lang);
+ document.documentElement.setAttribute('lang',CODES[lang]||'en-IN');
+ document.documentElement.setAttribute('dir',lang==='Urdu'?'rtl':'ltr');
+ try{localStorage.setItem('gs_language',lang)}catch(e){}
+ if(opts.persist){try{if(typeof PROF==='object'&&PROF){PROF.lang=lang;if(typeof saveProf==='function')saveProf()}}catch(e){}}
+ selectAll();
+ if(lang==='English'){toast('Interface language: English');return}
+ toast('Translating interface · '+lang,true);
+ scan();
+}
+
+function boot(){
+ selectAll();
+ var pl=document.getElementById('pl');
+ if(pl)pl.addEventListener('change',function(){if(CODES[pl.value])setLanguage(pl.value,{persist:true,force:true})});
+ document.addEventListener('change',function(e){
+  if(e.target&&e.target.id==='gsProfileLang'&&CODES[e.target.value])setLanguage(e.target.value,{persist:true,force:true});
+ });
+ var sp=window.saveProf;
+ if(typeof sp==='function')window.saveProf=function(){var r=sp.apply(this,arguments);var l=activeLang();if(l!==state.lang)setLanguage(l,{persist:false});return r};
+ var om=window.openM;
+ if(typeof om==='function')window.openM=function(){var r=om.apply(this,arguments);setTimeout(function(){selectAll();if(state.lang!=='English')scan()},80);return r};
+ var sh=window.show;
+ if(typeof sh==='function')window.show=function(){var r=sh.apply(this,arguments);if(state.lang!=='English')setTimeout(scan,150);return r};
+ var start=activeLang();
+ document.documentElement.setAttribute('lang',CODES[start]||'en-IN');
+ document.documentElement.setAttribute('dir',start==='Urdu'?'rtl':'ltr');
+ if(start!=='English'){state.lang=start;state.cache=loadCache(start);selectAll();try{localStorage.setItem('gs_language',start)}catch(e){}setTimeout(scan,2300)}
+ var t=0;
+ new MutationObserver(function(records){
+  if(state.lang==='English')return;
+  var box=document.getElementById('gsI18nToast'),relevant=false;
+  for(var i=0;i<records.length;i++){
+   var r=records[i],n=r.target;
+   if(box&&(n===box||(n.nodeType===1&&box.contains(n))||(n.nodeType===3&&box.contains(n.parentNode))))continue;
+   relevant=true;break;
+  }
+  if(!relevant)return;
+  clearTimeout(t);t=setTimeout(scan,420);
+ }).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+window.GS_I18N={setLanguage:setLanguage,current:function(){return state.lang},refresh:function(){state.failed=false;scan()}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
 </script>
 <script src="/glyph-app.js" defer></script>
 </body>
