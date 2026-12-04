@@ -26,7 +26,7 @@ const PORT = process.env.PORT || 3000;
 const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 // Bumped with every shipped build. /api/health reports it, so it is obvious which version
 // a host is actually running (an old deploy keeps answering with the old routes).
-const BUILD = '2026-12-04-2';
+const BUILD = '2026-12-04-3';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -253,7 +253,7 @@ http.createServer(async (req, res) => {
     if (!groqKey && !geminiKey) return json(res, 503, { error: 'App translation is not configured. Add GROQ_API_KEY (recommended) or GEMINI_API_KEY in Render → Environment.' });
     const ip = req.socket.remoteAddress || 'unknown';
     const now = Date.now(), recent = (translateHits.get(ip) || []).filter(t => now - t < 600000);
-    if (recent.length >= 15) return json(res, 429, { error: 'Translation limit reached. Please wait a few minutes.' });
+    if (recent.length >= 30) return json(res, 429, { error: 'Translation limit reached. Please wait a few minutes.' });
     recent.push(now); translateHits.set(ip, recent);
     let payload;
     try { payload = JSON.parse(await readBody(req, 40000)); }
