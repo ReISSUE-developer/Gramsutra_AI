@@ -4,7 +4,7 @@
  * loaded. Shell files are network-first now and the cache name is bumped, so a
  * deploy shows up on the next load while offline still works from cache.
  */
-const CACHE = 'gramsutra-shell-v8';
+const CACHE = 'gramsutra-shell-v9';
 const SHELL = ['/', '/index.html', '/features.js', '/glyph-app.js', '/glyph-bg.js', '/supabase-config.js', '/api-config.js', '/privacy.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 const IMAGE = /\.(?:png|jpe?g|svg|webp|gif|ico)$/i;
 
